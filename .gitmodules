@@ -1,0 +1,3 @@
+[submodule "vendor/Paletta"]
+	path = vendor/Paletta
+	url = https://github.com/Cerune-Lang/Paletta.git

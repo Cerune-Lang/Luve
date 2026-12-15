@@ -1,0 +1,33 @@
+{
+  "schema": "cerune-local-dependencies-v1",
+  "dependencies": {
+    "paletta": "vendor/Paletta"
+  },
+  "packages": {
+    "vendor/Paletta": {
+      "name": "paletta",
+      "version": null,
+      "manifest_sha256": "7d34c0e6fee66200cc7d7696271766f2a47e9674fc818d391f47a62624f0c0ca",
+      "dependencies": {},
+      "libraries": {
+        "json": "vendor/Paletta/lib/json.ceru",
+        "plan": "vendor/Paletta/lib/plan.ceru",
+        "verify": "vendor/Paletta/lib/verify.ceru"
+      }
+    }
+  },
+  "sources": {
+    "vendor/Paletta/lib/json.ceru": "1a8db8b57dd265ef7be4b3556084b1fb9b9dfecf8bc627776598ad2424dc173e",
+    "vendor/Paletta/lib/plan.ceru": "34170a5c55544458357db6994866724cc52f698f0fd69e1b05555bf12138b46a",
+    "vendor/Paletta/lib/verify.ceru": "f650c961296463af675fc78dc12d117133798a69da39a330dd4800da9913f984"
+  },
+  "imports": {
+    "vendor/Paletta/lib/plan.ceru": {
+      "json.ceru": "vendor/Paletta/lib/json.ceru"
+    },
+    "vendor/Paletta/lib/verify.ceru": {
+      "json.ceru": "vendor/Paletta/lib/json.ceru",
+      "plan.ceru": "vendor/Paletta/lib/plan.ceru"
+    }
+  }
+}

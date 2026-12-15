@@ -1,0 +1,149 @@
+import "pkg:paletta::json" as j;
+import "std:fs" as fs;
+import "std:string" as str;
+
+pub type Page {
+    uri: string,
+    name: string,
+    lang: string,
+    body: string
+}
+
+pub fn load() -> [Page] {
+    areas: [string; 5] = ["reference/", "reference/", "design/", "design/", "design/"];
+    books: [string; 5] = ["language", "cli", "architecture", "project-core", "observation-bundle"];
+    languages: [string; 2] = ["ja", "en"];
+    empty: = Page { uri: "", name: "", lang: "", body: "" };
+    mut pages: [Page] = array_repeat::<Page>(empty, 10);
+    for (mut i: i64 = 0; i < 10; i = i + 1) {
+        lang: = languages[i % 2];
+        name: = j::join(array_copy([books[i / 2], ".", lang, ".md"]));
+        uri: = concat("cerune://docs/", concat(areas[i / 2], name));
+        pages[i] = Page { uri: uri, name: name, lang: lang, body: fs::read_text(name, 1048576) };
+    }
+    return pages;
+}
+
+pub fn list(borrow pages: [Page]) -> string {
+    mut out: string = "{\"resources\":[";
+    for (i: i64, page: Page in borrow pages) {
+        if i > 0 {
+            out = concat(out, ",");
+        }
+        out = j::join(array_copy([out, "{\"uri\":", j::quote(page.uri), ",\"name\":", j::quote(page.name), ",\"mimeType\":\"text/markdown\"}"]));
+    }
+    return concat(out, "]}");
+}
+
+pub fn read(borrow pages: [Page], uri: string) -> string {
+    for (i: i64, page: Page in borrow pages) {
+        if page.uri == uri {
+            return j::join(array_copy(["{\"contents\":[{\"uri\":", j::quote(uri), ",\"mimeType\":\"text/markdown\",\"text\":", j::quote(page.body), "}] }"]));
+        }
+    }
+    return "";
+}
+
+fn fold(c: u8) -> u8 {
+    if c >= 65u8 && c <= 90u8 {
+        return c + 32u8;
+    }
+    return c;
+}
+
+// Prefix lengths let a failed partial match reuse the bytes already read.
+fn prefix(query: string) -> [i64] {
+    mut table: [i64] = array_repeat::<i64>(0, byte_len(query));
+    mut n: i64 = 0;
+    for (mut i: i64 = 1; i < byte_len(query); i = i + 1) {
+        c: = fold(query[i]);
+        while n > 0 && fold(query[n]) != c {
+            n = table[n - 1];
+        }
+        if fold(query[n]) == c {
+            n = n + 1;
+        }
+        table[i] = n;
+    }
+    return table;
+}
+
+fn preview(body: string, start: i64, lo: i64, hi: i64) -> string {
+    mut a: i64 = start;
+    if lo - start > 96 {
+        a = lo - 96;
+        while (body[a] & 192u8) == 128u8 {
+            a = a + 1;
+        }
+    }
+    mut b: i64 = hi;
+    while b < byte_len(body) && b - hi < 128 && body[b] != 10u8 && body[b] != 13u8 {
+        b = b + 1;
+    }
+    while b < byte_len(body) && (body[b] & 192u8) == 128u8 {
+        b = b - 1;
+    }
+    return j::part(body, a, b);
+}
+
+pub fn search(borrow pages: [Page], query: string, lang: string) -> string {
+    size: = byte_len(query);
+    if (lang != "ja" && lang != "en") || size == 0 || size > 512 || str::scalar_count(query) > 128 {
+        return "";
+    }
+    mut visible: bool = false;
+    for (mut k: i64 = 0; k < size; k = k + 1) {
+        if query[k] == 0u8 || query[k] == 10u8 || query[k] == 13u8 {
+            return "";
+        }
+        if query[k] > 32u8 {
+            visible = true;
+        }
+    }
+    if !visible {
+        return "";
+    }
+    table: = prefix(query);
+    mut result: string = "{\"hits\":[";
+    mut hits: i64 = 0;
+    for (p: i64, page: Page in borrow pages) {
+        if page.lang != lang {
+            continue;
+        }
+        s: = page.body;
+        mut line: i64 = 1;
+        mut start: i64 = 0;
+        mut n: i64 = 0;
+        for (mut i: i64 = 0; i < byte_len(s); i = i + 1) {
+            if s[i] == 10u8 {
+                start = i + 1;
+                line = line + 1;
+                n = 0;
+                continue;
+            }
+            if n == size {
+                continue;
+            }
+            c: = fold(s[i]);
+            while n > 0 && fold(query[n]) != c {
+                n = table[n - 1];
+            }
+            if fold(query[n]) == c {
+                n = n + 1;
+            }
+            if n != size {
+                continue;
+            }
+            lo: = i + 1 - size;
+            if hits > 0 {
+                result = concat(result, ",");
+            }
+            result = j::join(array_copy([result, "{\"uri\":", j::quote(page.uri), ",\"line\":", j::decimal(line), ",\"start\":", j::decimal(lo), ",\"end\":", j::decimal(i + 1), ",\"text\":", j::quote(preview(s, start, lo, i + 1)), "}"]));
+            hits = hits + 1;
+            if hits == 12 {
+                return concat(result, "]}");
+            }
+        }
+    }
+    return concat(result, "]}");
+}

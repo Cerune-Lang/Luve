@@ -1,0 +1,43 @@
+schema = 1
+
+[tests.search]
+target = "search-test"
+routes = ["hir", "mir", "ssa", "vm"]
+[tests.search.expect]
+termination = "normal"
+stdout = "ok\n"
+
+[tests.session]
+target = "session-test"
+routes = ["hir", "mir", "ssa", "vm"]
+stdin = '''
+{"jsonrpc":"2.0","id":0,"method":"tools/list"}
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"suite","version":"1"}}}
+{"jsonrpc":"2.0","method":"notifications/initialized"}
+{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"cerune://docs/test"}}
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"paletta_verify","arguments":{"name":"stop"}}}
+{"jsonrpc":"2.0","id":"end","method":"ping"}
+'''
+[tests.session.expect]
+termination = "normal"
+stdout = '''
+{"jsonrpc":"2.0","id":0,"error":{"code":-32002,"message":"Not initialized"}}
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-11-25","capabilities":{"resources":{},"tools":{}},"serverInfo":{"name":"Luve","version":"0.2.0"}}}
+{"jsonrpc":"2.0","id":2,"result":{"contents":[{"uri":"cerune://docs/test","mimeType":"text/markdown","text":"海"}] }}
+{"jsonrpc":"2.0","id":3,"error":{"code":-32602,"message":"Unknown tool or invalid arguments"}}
+{"jsonrpc":"2.0","id":"end","result":{}}
+'''
+
+[tests.malformed]
+target = "session-test"
+routes = ["hir", "mir", "ssa", "vm"]
+stdin = '''
+{"method":
+{"jsonrpc":"2.0","id":1,"method":"ping"}
+'''
+[tests.malformed.expect]
+termination = "normal"
+stdout = '''
+{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}
+{"jsonrpc":"2.0","id":1,"result":{}}
+'''

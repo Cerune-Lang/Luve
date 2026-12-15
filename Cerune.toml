@@ -1,0 +1,33 @@
+schema = 1
+
+[project]
+name = "luve"
+run-permissions = true
+lock-dependencies = true
+
+[sources]
+roots = ["src", "tests"]
+
+[dependencies.paletta]
+path = "vendor/Paletta"
+
+[targets.luve]
+kind = "application"
+entry = "src/luve.ceru"
+
+[targets.luve-check]
+kind = "application"
+entry = "src/luve-check.ceru"
+
+[targets.session-test]
+kind = "test"
+entry = "tests/session.ceru"
+
+[targets.search-test]
+kind = "test"
+entry = "tests/search.ceru"
+
+# Reads a live MCP transcript from stdin.
+[targets.check-replies]
+kind = "application"
+entry = "tests/replies.ceru"

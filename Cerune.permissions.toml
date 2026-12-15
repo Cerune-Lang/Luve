@@ -1,0 +1,19 @@
+schema = 1
+
+[run.luve]
+file-read = [
+    "language.ja.md", "language.en.md", "cli.ja.md", "cli.en.md",
+    "architecture.ja.md", "architecture.en.md", "project-core.ja.md", "project-core.en.md",
+    "observation-bundle.ja.md", "observation-bundle.en.md",
+]
+
+[run.luve-check]
+file-read = [
+    "language.ja.md", "language.en.md", "cli.ja.md", "cli.en.md",
+    "architecture.ja.md", "architecture.en.md", "project-core.ja.md", "project-core.en.md",
+    "observation-bundle.ja.md", "observation-bundle.en.md",
+    "plan.json", "sum.ceru", "stop.ceru",
+]
+process-targets = ["compiler"]
+
+[run.check-replies]

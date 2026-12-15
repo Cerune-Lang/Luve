@@ -1,0 +1,48 @@
+import "std:io" as io;
+import "std:string" as str;
+import "std:option" as opt;
+import "pkg:paletta::json" as j;
+
+fn contains(text: string, term: string) -> bool {
+    opt::Option::<i64>::Some { value: i } = str::find(text, term) else {
+        return false;
+    };
+    return i >= 0;
+}
+
+fn main() -> void {
+    markers: [string; 14] = ["-32002", "protocolVersion", "paletta_verify", "cerune://docs/reference", "Resource not found", "\"hits\":[{", "\"cases\":[", "division-by-zero", "unknown-case", "-32602", "-32602", "-32700", "-32700", "\"last\""];
+    mut count: i64 = 0;
+    while true {
+        io::ReadLine::Line { text: line } = io::read_line(65536) else {
+            break;
+        };
+        if count >= 14 {
+            print("extra response");
+            return;
+        }
+        obj: = j::object(line);
+        if !obj.valid || j::field(obj, "jsonrpc") != "2.0" || !contains(line, markers[count]) {
+            print(count);
+            return;
+        }
+        if count < 11 && j::raw(obj, "id") != j::decimal(count) {
+            print("wrong id");
+            return;
+        }
+        if count == 7 {
+            result: = j::object(j::raw(obj, "result"));
+            record: = j::object(j::raw(result, "structuredContent"));
+            if !record.valid || j::raw(record, "passed") != "true" || contains(line, "海") || contains(line, "after") {
+                print("verdict");
+                return;
+            }
+        }
+        count = count + 1;
+    }
+    if count == 14 {
+        print("ok");
+    } else {
+        print(count);
+    }
+}
