@@ -1,0 +1,9 @@
+import "../src/guides.ceru" as guides;
+import "../src/session.ceru" as session;
+import "pkg:paletta::plan" as plan;
+
+fn main() -> void {
+    page: = guides::Page { uri: "cerune://docs/test", name: "test", lang: "ja", body: "海" };
+    pages: [guides::Page; 1] = [page];
+    session::serve(borrow pages, plan::empty());
+}

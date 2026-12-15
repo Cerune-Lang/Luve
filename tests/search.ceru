@@ -1,0 +1,35 @@
+import "../src/guides.ceru" as g;
+import "pkg:paletta::json" as j;
+import "std:string" as str;
+import "std:option" as opt;
+
+fn contains(text: string, term: string) -> bool {
+    opt::Option::<i64>::Some { value: i } = str::find(text, term) else {
+        return false;
+    };
+    return i >= 0;
+}
+
+fn main() -> void {
+    mut line: string = "前\r\n";
+    for (mut i: i64 = 0; i < 125; i = i + 1) {
+        line = concat(line, "青");
+    }
+    line = concat(line, "猫aaaaab\n");
+    page: = g::Page { uri: "x", name: "n", lang: "ja", body: line };
+    pages: [g::Page; 1] = [page];
+    hits: = g::search(borrow pages, "AAAb", "ja");
+    if !j::valid(hits) || !contains(hits, "\"line\":2,\"start\":385,\"end\":389") || !contains(hits, "猫aaaaab") {
+        print("range");
+        return;
+    }
+    if g::search(borrow pages, "BB", "ja") != "{\"hits\":[]}" || g::search(borrow pages, "cat", "other") != "" {
+        print("empty");
+        return;
+    }
+    if g::search(borrow pages, "\0", "ja") != "" || g::search(borrow pages, "a\n", "ja") != "" {
+        print("control");
+        return;
+    }
+    print("ok");
+}

@@ -1,0 +1,174 @@
+import "std:io" as io;
+import "guides.ceru" as guides;
+import "pkg:paletta::json" as j;
+import "pkg:paletta::plan" as plan;
+import "pkg:paletta::verify" as harness;
+
+fn send(message: string) -> void {
+    print(message);
+    flush();
+}
+
+fn result(id: string, data: string) -> void {
+    send(j::join(array_copy(["{\"jsonrpc\":\"2.0\",\"id\":", id, ",\"result\":", data, "}"])));
+}
+
+fn error(id: string, code: string, reason: string) -> void {
+    send(j::join(array_copy(["{\"jsonrpc\":\"2.0\",\"id\":", id, ",\"error\":{\"code\":", code, ",\"message\":", j::quote(reason), "}}"])));
+}
+
+fn tool(id: string, data: string, failed: bool) -> void {
+    result(id, j::join(array_copy(["{\"content\":[{\"type\":\"text\",\"text\":", j::quote(data), "}],\"structuredContent\":", data, ",\"isError\":", j::boolean(failed), "}"])));
+}
+
+fn tools(enabled: bool) -> string {
+    search: = "{\"name\":\"cerune_search\",\"description\":\"Find literal text in local manuals. ASCII ignores case. Byte offsets are measured from the start of the file.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":128},\"language\":{\"type\":\"string\",\"enum\":[\"ja\",\"en\"]}},\"required\":[\"query\"],\"additionalProperties\":false},\"annotations\":{\"readOnlyHint\":true,\"destructiveHint\":false,\"openWorldHint\":false}}";
+    cases: = "{\"name\":\"paletta_cases\",\"description\":\"List the approved examples.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{},\"required\":[],\"additionalProperties\":false},\"annotations\":{\"readOnlyHint\":true,\"destructiveHint\":false,\"openWorldHint\":false}}";
+    verify: = "{\"name\":\"paletta_verify\",\"description\":\"Run an approved case on HIR, MIR, SSA and VM. Return a redacted comparison.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"pattern\":\"^[a-z][a-z0-9_-]{0,47}$\"}},\"required\":[\"name\"],\"additionalProperties\":false},\"annotations\":{\"readOnlyHint\":false,\"destructiveHint\":false,\"openWorldHint\":false}}";
+    mut items: string = search;
+    if enabled {
+        items = j::join(array_copy([search, ",", cases, ",", verify]));
+    }
+    return concat(concat("{\"tools\":[", items), "]}");
+}
+
+fn call(id: string, params: j::Object, borrow pages: [guides::Page], book: plan::Plan) -> void {
+    name: = j::field(params, "name");
+    mut raw: string = j::raw(params, "arguments");
+    if raw == "" {
+        raw = "{}";
+    }
+    args: = j::object(raw);
+    if !args.valid {
+        error(id, "-32602", "Invalid arguments");
+        return;
+    }
+    n: = array_len(args.names);
+    if name == "cerune_search" {
+        mut lang: string = "ja";
+        mut count: i64 = 1;
+        if j::raw(args, "language") != "" {
+            lang = j::field(args, "language");
+            count = 2;
+        }
+        if n == count {
+            hits: = guides::search(borrow pages, j::field(args, "query"), lang);
+            if hits != "" {
+                tool(id, hits, false);
+                return;
+            }
+        }
+    } else if book.compiler != "" && name == "paletta_cases" && n == 0 {
+        tool(id, concat(concat("{\"cases\":", plan::list(book)), "}"), false);
+        return;
+    } else if book.compiler != "" && name == "paletta_verify" && n == 1 {
+        checked: = harness::verify(book, j::field(args, "name"), "");
+        tool(id, checked.record, !checked.passed);
+        return;
+    }
+    error(id, "-32602", "Unknown tool or invalid arguments");
+}
+
+fn identifier(id: string) -> bool {
+    if id == "" || byte_len(id) > 512 {
+        return false;
+    }
+    if id[0] == 34u8 {
+        return true;
+    }
+    for (mut i: i64 = 0; i < byte_len(id); i = i + 1) {
+        if i == 0 && id[i] == 45u8 {
+            continue;
+        }
+        if id[i] < 48u8 || id[i] > 57u8 {
+            return false;
+        }
+    }
+    return true;
+}
+
+fn initialize(id: string, params: j::Object) -> void {
+    mut version: string = j::field(params, "protocolVersion");
+    if version != "2025-06-18" && version != "2025-03-26" && version != "2024-11-05" {
+        version = "2025-11-25";
+    }
+    result(id, j::join(array_copy(["{\"protocolVersion\":", j::quote(version), ",\"capabilities\":{\"resources\":{},\"tools\":{}},", "\"serverInfo\":{\"name\":\"Luve\",\"version\":\"0.2.0\"}}"])));
+}
+
+enum Session {
+    New,
+    Negotiated,
+    Ready
+}
+
+pub fn serve(borrow pages: [guides::Page], book: plan::Plan) -> void {
+    mut phase: Session = Session::New {};
+    while true {
+        io::ReadLine::Line { text: line } = io::read_line(65536) else {
+            break;
+        };
+        message: = j::object(line);
+        if !message.valid {
+            if j::valid(line) {
+                error("null", "-32600", "Invalid Request");
+            } else {
+                error("null", "-32700", "Parse error");
+            }
+            continue;
+        }
+        method: = j::field(message, "method");
+        id: = j::raw(message, "id");
+        if j::field(message, "jsonrpc") != "2.0" || method == "" || j::raw(message, "result") != "" || j::raw(message, "error") != "" {
+            error("null", "-32600", "Invalid Request");
+            continue;
+        }
+        if id == "" {
+            if method == "notifications/initialized" && (phase == Session::Negotiated {}) {
+                phase = Session::Ready {};
+            }
+            continue;
+        }
+        if !identifier(id) {
+            error("null", "-32600", "Invalid Request");
+            continue;
+        }
+        mut raw: string = j::raw(message, "params");
+        if raw == "" {
+            raw = "{}";
+        }
+        params: = j::object(raw);
+        if !params.valid {
+            error(id, "-32602", "Invalid params");
+            continue;
+        }
+        if method == "initialize" && (phase == Session::New {}) {
+            if j::field(params, "protocolVersion") == "" || !j::object(j::raw(params, "capabilities")).valid || !j::object(j::raw(params, "clientInfo")).valid {
+                error(id, "-32602", "Invalid initialize params");
+                continue;
+            }
+            initialize(id, params);
+            phase = Session::Negotiated {};
+        } else if method == "ping" {
+            result(id, "{}");
+        } else if (phase != Session::Ready {}) {
+            error(id, "-32002", "Not initialized");
+        } else if method == "resources/list" {
+            result(id, guides::list(borrow pages));
+        } else if method == "resources/templates/list" {
+            result(id, "{\"resourceTemplates\":[]}");
+        } else if method == "resources/read" {
+            data: = guides::read(borrow pages, j::field(params, "uri"));
+            if data == "" {
+                error(id, "-32002", "Resource not found");
+            } else {
+                result(id, data);
+            }
+        } else if method == "tools/list" {
+            result(id, tools(book.compiler != ""));
+        } else if method == "tools/call" {
+            call(id, params, borrow pages, book);
+        } else {
+            error(id, "-32601", "Method not found");
+        }
+    }
+}
