@@ -1,0 +1,53 @@
+name: MCP and Cerune checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, windows-2025]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - id: kit
+        uses: Cerune-Lang/setup-cerune@664badd0a1afaf8ac2e21f21433e4808cb8a173f
+        with:
+          version: '0.11.0'
+      - uses: actions/checkout@v6
+        with:
+          repository: Cerune-Lang/Cerune
+          ref: c990908ca41e5ac36dc3c7b22b0d602f7f4548e0
+          sparse-checkout: docs
+          persist-credentials: false
+          path: target/cerune
+      - uses: actions/checkout@v6
+        with:
+          repository: Cerune-Lang/Paletta
+          ref: 2320ae562dc1b103984078803a9feaf6b0a8c028
+          sparse-checkout: examples
+          persist-credentials: false
+          path: target/paletta
+      - run: python -m pip install .
+      - run: python -m pip check
+      - name: Test the installed server, literal lookup and real MCP stdio requests
+        working-directory: target
+        env:
+          CERUNE_BIN: ${{ steps.kit.outputs.cerune }}
+          CERUNE_DOCS: ${{ github.workspace }}/target/cerune/docs
+          PALETTA_PLAN: ${{ github.workspace }}/target/paletta/examples/plan.json
+        run: python -m unittest discover -s ../tests -v
