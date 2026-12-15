@@ -24,6 +24,8 @@ cerune project plan luve --manifest Cerune.toml --route vm
 
 For an existing clone, run `git submodule update --init`. [Cerune.toml](Cerune.toml) maps the imports `pkg:paletta::json`, `plan` and `verify` to [Paletta](https://github.com/Cerune-Lang/Paletta). [Cerune.lock](Cerune.lock) pins the manifest and library sources. Run `cerune project graph luve --manifest Cerune.toml --allow-read .` to trace imports.
 
+[CI](.github/workflows/check.yml) also runs the `sum` and `stop` cases from `vendor/Paletta` on v0.11.0. Checking Luve’s dependencies requires the development compiler above for `str::slice`.
+
 ## Read and search manuals
 
 Copy the ten public manuals into a dedicated directory. Choose Bash or PowerShell.
