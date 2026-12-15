@@ -8,6 +8,7 @@ Luve is a local [MCP server](https://modelcontextprotocol.io/specification/2025-
 | --- | --- | --- |
 | `luve` | `cerune_search` | Read ten Japanese and English manuals |
 | `luve-check` | `cerune_search`, `paletta_cases`, `paletta_verify` | Also read the reviewed plan and run the registered compiler |
+| `luve-evidence` | `cerune_search` | Read summaries of two saved checks |
 
 ## Check the project
 
@@ -22,7 +23,7 @@ cerune project test --manifest Cerune.toml --tests Cerune.test.toml --allow-read
 cerune project plan luve --manifest Cerune.toml --route vm
 ```
 
-For an existing clone, run `git submodule update --init`. [Cerune.toml](Cerune.toml) maps the imports `pkg:paletta::json`, `plan` and `verify` to [Paletta](https://github.com/Cerune-Lang/Paletta). [Cerune.lock](Cerune.lock) pins the manifest and library sources. Run `cerune project graph luve --manifest Cerune.toml --allow-read .` to trace imports.
+For an existing clone, run `git submodule update --init`. [Cerune.toml](Cerune.toml) maps the imports `pkg:paletta::json`, `plan`, `verify` and `evidence` to [Paletta](https://github.com/Cerune-Lang/Paletta). [Cerune.lock](Cerune.lock) pins the manifest and library sources. Run `cerune project graph luve --manifest Cerune.toml --allow-read .` to trace imports.
 
 [CI](.github/workflows/check.yml) also runs the `sum` and `stop` cases from `vendor/Paletta` on v0.11.0. Checking Luve’s dependencies requires the development compiler above for `str::slice`.
 
@@ -58,7 +59,7 @@ Review [the requested permissions](Cerune.permissions.toml) and check the SHA-25
         "--manifest", "/path/to/Luve/Cerune.toml",
         "--allow-read", "/path/to/Luve",
         "--route", "vm",
-        "--permissions-sha256", "ed07333060ad53d32419690d79fead0fa1a7b2c0d555862271f622539284e7b6",
+        "--permissions-sha256", "9fb5280545c0dc160a255866d36112e2bf7e87dce3e4325745d9f4d12584d2e3",
         "--file-root", "/path/to/Luve/target/desk"
       ]
     }
@@ -74,7 +75,25 @@ Run [Paletta setup](vendor/Paletta/README.en.md) in `vendor/Paletta` to create i
 
 ```sh
 cerune project plan luve-check --manifest Cerune.toml --route vm
-cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 ed07333060ad53d32419690d79fead0fa1a7b2c0d555862271f622539284e7b6 --file-root target/desk --process-config vendor/Paletta/target/process.json -- plan.json
+cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 9fb5280545c0dc160a255866d36112e2bf7e87dce3e4325745d9f4d12584d2e3 --file-root target/desk --process-config vendor/Paletta/target/process.json -- plan.json
 ```
 
 Send `{"name":"stop"}` to `paletta_verify`. Check `structuredContent.passed` for agreement with the expected output and stop on HIR, MIR, SSA and VM. Only the operator chooses the executable, arguments and approved files. Review documents and plans before sharing them with any client. Requests run in order (64 KiB per line including LF). Cancellation cannot interrupt a synchronous check. The bundled configuration allows five seconds per child.
+
+## Read saved results
+
+Place the two files below in an empty `target/reports`. Luve reads them on startup and returns fixed summaries.
+
+| File | MCP URI | What the report checks |
+| --- | --- | --- |
+| `program.record.json` from [Paletta](vendor/Paletta/README.en.md) | `cerune://evidence/cisa` | Cisa's 17-word ROM printed 20, 10 and 12 on four routes and exited normally |
+| `liseos.entry.json` from the `liseos-entry` artifact in [LiseOS CI](https://github.com/Cerune-Lang/LiseOS/actions/workflows/bootstrap.yml) | `cerune://evidence/liseos` | QEMU reached `main` in the selected ELF |
+
+Supply two lowercase SHA-256 values from trusted builds. Set `compiler` to the output of `cerune digest --compiler` from the compiler used for Cisa. Set `elf` to the digest of the booted `liseos.elf`. Check the source repository and commit of any CI reports you use.
+
+```sh
+cerune project plan luve-evidence --manifest Cerune.toml --route vm
+cerune project run luve-evidence --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 9fb5280545c0dc160a255866d36112e2bf7e87dce3e4325745d9f4d12584d2e3 --file-root target/reports -- "$compiler" "$elf"
+```
+
+A mismatch gives “Record rejected” for that resource. Search covers the two summaries. Raw records and hashes stay local. To repeat a check, run Paletta or the LiseOS boot test and restart Luve with the new results.

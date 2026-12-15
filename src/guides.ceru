@@ -107,7 +107,7 @@ pub fn search(borrow pages: [Page], query: string, lang: string) -> string {
     mut result: string = "{\"hits\":[";
     mut hits: i64 = 0;
     for (p: i64, page: Page in borrow pages) {
-        if page.lang != lang {
+        if page.lang != "both" && page.lang != lang {
             continue;
         }
         s: = page.body;
