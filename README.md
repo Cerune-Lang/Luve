@@ -24,6 +24,8 @@ cerune project plan luve --manifest Cerune.toml --route vm
 
 取得済みなら `git submodule update --init` を実行します。[Cerune.toml](Cerune.toml) で [Paletta](https://github.com/Cerune-Lang/Paletta) を登録し、`pkg:paletta::json` など3つのライブラリを参照します。[Cerune.lock](Cerune.lock) で読み込むマニフェストとソースを固定します。参照先は `cerune project graph luve --manifest Cerune.toml --allow-read .` で確認できます。
 
+v0.11.0 でも [CI](.github/workflows/check.yml) で `vendor/Paletta` の `sum` と `stop` を試せます。Luve の依存先を検査するには、`str::slice` を使える上記の開発版が必要です。
+
 ## 資料を読み、検索する
 
 公開できる資料10件を専用のフォルダに置きます。Bash または PowerShell のどちらかで実行してください。
