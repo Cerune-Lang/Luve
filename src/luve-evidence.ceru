@@ -1,0 +1,30 @@
+// Local reports only. The operator selects the two approved builds at launch.
+import "std:env" as env;
+import "std:fs" as fs;
+import "pkg:paletta::plan" as plan;
+import "pkg:paletta::evidence" as evidence;
+import "guides.ceru" as guides;
+import "session.ceru" as session;
+
+fn main() -> void {
+    if env::arg_count() != 2 { return; }
+    env::Argument::Value { text: compiler } = env::arg(0) else { return; };
+    env::Argument::Value { text: elf } = env::arg(1) else { return; };
+
+    cpu: = fs::read_text("program.record.json", 16384);
+    boot: = fs::read_text("liseos.entry.json", 512);
+    mut cpu_text: string = "Cisa | Record rejected / 記録不一致";
+    if evidence::cisa(cpu, compiler) {
+        cpu_text = "Cisa | HIR, MIR, SSA, VM | 20, 10, 12 | 9 bytes | Matched / 一致";
+    }
+    mut boot_text: string = "LiseOS | Record rejected / 記録不一致";
+    if evidence::boot_iso(boot, elf) != "" {
+        boot_text = "LiseOS | QEMU x86-64 Q35 | main reached / main に到達";
+    }
+    // Expose fixed summaries only. Raw records and even digests stay local.
+    pages: [guides::Page; 2] = [
+        guides::Page { uri: "cerune://evidence/cisa", name: "Cisa", lang: "both", body: cpu_text },
+        guides::Page { uri: "cerune://evidence/liseos", name: "LiseOS", lang: "both", body: boot_text },
+    ];
+    session::serve(borrow pages, plan::empty());
+}

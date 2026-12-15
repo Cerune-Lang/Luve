@@ -7,6 +7,9 @@ file-read = [
     "observation-bundle.ja.md", "observation-bundle.en.md",
 ]
 
+[run.luve-evidence]
+file-read = ["program.record.json", "liseos.entry.json"]
+
 [run.luve-check]
 file-read = [
     "language.ja.md", "language.en.md", "cli.ja.md", "cli.en.md",

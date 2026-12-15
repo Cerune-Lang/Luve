@@ -8,6 +8,7 @@ Cerune で書いたローカルの [MCP サーバー](https://modelcontextprotoc
 | --- | --- | --- |
 | `luve` | `cerune_search` | 日英の資料10件を読む |
 | `luve-check` | `cerune_search`,  `paletta_cases`, `paletta_verify` | 資料と検証計画を読み、登録したコンパイラで作例を試す |
+| `luve-evidence` | `cerune_search` | 検証記録2件の要約を読む |
 
 ## プロジェクトを確認する
 
@@ -22,7 +23,7 @@ cerune project test --manifest Cerune.toml --tests Cerune.test.toml --allow-read
 cerune project plan luve --manifest Cerune.toml --route vm
 ```
 
-取得済みなら `git submodule update --init` を実行します。[Cerune.toml](Cerune.toml) で [Paletta](https://github.com/Cerune-Lang/Paletta) を登録し、`pkg:paletta::json` など3つのライブラリを参照します。[Cerune.lock](Cerune.lock) で読み込むマニフェストとソースを固定します。参照先は `cerune project graph luve --manifest Cerune.toml --allow-read .` で確認できます。
+取得済みなら `git submodule update --init` を実行します。[Cerune.toml](Cerune.toml) で [Paletta](https://github.com/Cerune-Lang/Paletta) を登録し、`pkg:paletta::json` など4つのライブラリを参照します。[Cerune.lock](Cerune.lock) で読み込むマニフェストとソースを固定します。参照先は `cerune project graph luve --manifest Cerune.toml --allow-read .` で確認できます。
 
 v0.11.0 でも [CI](.github/workflows/check.yml) で `vendor/Paletta` の `sum` と `stop` を試せます。Luve の依存先を検査するには、`str::slice` を使える上記の開発版が必要です。
 
@@ -58,7 +59,7 @@ foreach ($name in 'language','cli','architecture','project-core','observation-bu
         "--manifest", "/path/to/Luve/Cerune.toml",
         "--allow-read", "/path/to/Luve",
         "--route", "vm",
-        "--permissions-sha256", "ed07333060ad53d32419690d79fead0fa1a7b2c0d555862271f622539284e7b6",
+        "--permissions-sha256", "9fb5280545c0dc160a255866d36112e2bf7e87dce3e4325745d9f4d12584d2e3",
         "--file-root", "/path/to/Luve/target/desk"
       ]
     }
@@ -74,7 +75,25 @@ foreach ($name in 'language','cli','architecture','project-core','observation-bu
 
 ```sh
 cerune project plan luve-check --manifest Cerune.toml --route vm
-cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 ed07333060ad53d32419690d79fead0fa1a7b2c0d555862271f622539284e7b6 --file-root target/desk --process-config vendor/Paletta/target/process.json -- plan.json
+cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 9fb5280545c0dc160a255866d36112e2bf7e87dce3e4325745d9f4d12584d2e3 --file-root target/desk --process-config vendor/Paletta/target/process.json -- plan.json
 ```
 
 `paletta_verify` に `{"name":"stop"}` を渡すと、HIR・MIR・SSA・VM の先行出力と停止位置が期待どおりかを `structuredContent.passed` で確認できます。実行先・引数・ファイルの指定は起動側が管理します。クライアントへ渡せる資料と計画を選んでください。要求は1行64 KiB（LF を含む）までで、到着順に処理します。実行中の同期検証は取消通知で中断できず、同梱設定では子プロセスごとに5秒で打ち切ります。
+
+## 保存した結果を読む
+
+空の `target/reports` に次の2件を置きます。起動時に読み、確認できた結果を定型文で返します。
+
+| ファイル | MCP で開く URI | 確認する内容 |
+| --- | --- | --- |
+| [Paletta で作った](vendor/Paletta/README.md) `program.record.json` | `cerune://evidence/cisa` | Cisa の17命令の ROM が 4 経路で 20、10、12 を出力して終了 |
+| [LiseOS の CI](https://github.com/Cerune-Lang/LiseOS/actions/workflows/bootstrap.yml) の `liseos-entry` に入った `liseos.entry.json` | `cerune://evidence/liseos` | QEMU が指定した ELF の `main` に到達 |
+
+信頼できるビルドから2つの SHA-256 を用意します。`compiler` は Cisa の検証に使った `cerune digest --compiler` の値、`elf` は起動した `liseos.elf` の値です。いずれも英小文字で指定します。CI の記録を使うときは実行元と対象コミットも確認してください。
+
+```sh
+cerune project plan luve-evidence --manifest Cerune.toml --route vm
+cerune project run luve-evidence --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 9fb5280545c0dc160a255866d36112e2bf7e87dce3e4325745d9f4d12584d2e3 --file-root target/reports -- "$compiler" "$elf"
+```
+
+一致しない項目には「記録不一致」と表示します。検索対象はこの2件の要約です。元の本文とハッシュは手元に残ります。再検証は Paletta や LiseOS 側で行い、起動し直して新しい結果を読みます。

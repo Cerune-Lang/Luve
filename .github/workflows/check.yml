@@ -66,7 +66,7 @@ jobs:
           $empty = (New-Item -ItemType Directory target/empty).FullName
           $ce = $env:CERUNE_BIN
           $config = @('project','run','configure','--manifest','vendor/Paletta/Cerune.toml','--allow-read','vendor/Paletta/','--route','vm',
-                      '--permissions-sha256','06fc393b5f59cedf19e8b98e66ec0fa3363784ac44872025202bb3fc8ffce9f8','--file-root','target','--')
+                      '--permissions-sha256','eccd3d1efe8a9b1071419836669ee332736cfcd9cd71bb89da04e0c71bc27986','--file-root','target','--')
           if ($IsWindows) {
             & $ce @config windows $ce $empty
           } else {
@@ -85,7 +85,7 @@ jobs:
           foreach ($file in 'plan.json','stop.ceru','sum.ceru') {
             Copy-Item -LiteralPath (Join-Path 'vendor/Paletta/examples' $file) -Destination $dir
           }
-          $common = @('--manifest','Cerune.toml','--allow-read','.','--permissions-sha256','ed07333060ad53d32419690d79fead0fa1a7b2c0d555862271f622539284e7b6')
+          $common = @('--manifest','Cerune.toml','--allow-read','.','--permissions-sha256','9fb5280545c0dc160a255866d36112e2bf7e87dce3e4325745d9f4d12584d2e3')
           & $ce project plan luve-check --manifest Cerune.toml --route vm
           if ($LASTEXITCODE) { throw "verification grants" }
           & $ce project graph luve-check --manifest Cerune.toml --allow-read .
@@ -97,4 +97,27 @@ jobs:
             if ($LASTEXITCODE -or $status -ne 'ok') { throw "$route replies" }
             if ($route -eq 'hir') { $expected = $messages -join "`n" }
             elseif (($messages -join "`n") -cne $expected) { throw "$route disagrees with HIR" }
+          }
+      - name: Read synthetic machine results without granting process access
+        shell: pwsh
+        run: |
+          $ce = $env:CERUNE_BIN
+          $common = @('--manifest','Cerune.toml','--allow-read','.','--permissions-sha256','9fb5280545c0dc160a255866d36112e2bf7e87dce3e4325745d9f4d12584d2e3')
+          & $ce project plan luve-evidence --manifest Cerune.toml --route vm
+          if ($LASTEXITCODE) { throw 'evidence grants' }
+          foreach ($route in 'hir','mir','ssa','vm') {
+            foreach ($pin in ('a'*64),('f'*64)) {
+              $messages = @(Get-Content tests/evidence.jsonl | & $ce project run luve-evidence @common --route $route --file-root tests/machines -- $pin $pin)
+              if ($LASTEXITCODE -or $messages.Count -ne 9) { throw "$route session" }
+              $rows = @($messages | ForEach-Object { $_ | ConvertFrom-Json })
+              if (($rows.id -join ',') -ne '1,2,3,4,5,6,7,8,9' -or ($messages -join '') -match '[0-9a-f]{64}|program.record.json') { throw 'reply or disclosure' }
+              if ($rows[1].result.tools.Count -ne 1 -or $rows[1].result.tools[0].name -ne 'cerune_search' -or $rows[2].result.resources.Count -ne 2) { throw 'capabilities' }
+              if ($rows[5].error.code -ne -32602 -or !$rows[6].error) { throw 'unexpected access' }
+              if ($rows[7].result.structuredContent.hits.Count -ne 1 -or $rows[8].result.structuredContent.hits.Count -ne 1) { throw 'search' }
+              $cpu = $rows[3].result.contents[0].text
+              $boot = $rows[4].result.contents[0].text
+              if ($pin -eq ('a'*64)) {
+                if ($cpu -notlike '*20, 10, 12*' -or $boot -notlike '*main reached*') { throw 'expected accepted records' }
+              } elseif ($cpu -notlike '*rejected*' -or $boot -notlike '*rejected*') { throw 'expected rejected records' }
+            }
           }
