@@ -15,7 +15,7 @@ file-read = [
     "language.ja.md", "language.en.md", "cli.ja.md", "cli.en.md",
     "architecture.ja.md", "architecture.en.md", "project-core.ja.md", "project-core.en.md",
     "observation-bundle.ja.md", "observation-bundle.en.md",
-    "plan.json", "sum.ceru", "stop.ceru",
+    "plan.json", "sum.ceru", "stop.ceru", "array.ceru",
 ]
 process-targets = ["compiler"]
 

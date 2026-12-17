@@ -11,13 +11,13 @@ fn contains(text: string, term: string) -> bool {
 }
 
 fn main() -> void {
-    markers: [string; 14] = ["-32002", "protocolVersion", "paletta_verify", "cerune://docs/reference", "Resource not found", "\"hits\":[{", "\"cases\":[", "division-by-zero", "unknown-case", "-32602", "-32602", "-32700", "-32700", "\"last\""];
+    markers: [string; 17] = ["-32002", "protocolVersion", "paletta_verify", "cerune://docs/reference", "Resource not found", "\"hits\":[{", "\"cases\":[", "division-by-zero", "unknown-case", "-32602", "-32602", "array-index-out-of-bounds", "-32602", "cli.ja.md", "-32700", "-32700", "\"last\""];
     mut count: i64 = 0;
     while true {
         io::ReadLine::Line { text: line } = io::read_line(65536) else {
             break;
         };
-        if count >= 14 {
+        if count >= 17 {
             print("extra response");
             return;
         }
@@ -26,21 +26,36 @@ fn main() -> void {
             print(count);
             return;
         }
-        if count < 11 && j::raw(obj, "id") != j::decimal(count) {
+        if count < 14 && j::raw(obj, "id") != j::decimal(count) {
             print("wrong id");
             return;
         }
-        if count == 7 {
+        if count == 6 {
+            listing: = j::object(j::raw(j::object(j::raw(obj, "result")), "structuredContent"));
+            if j::raw(listing, "cases") != "[\"sum\",\"stop\",\"array\"]" || j::raw(listing, "image_cases") != "[\"sum\",\"array\"]" {
+                print("plan");
+                return;
+            }
+        }
+        if count == 7 || count == 11 {
             result: = j::object(j::raw(obj, "result"));
             record: = j::object(j::raw(result, "structuredContent"));
-            if !record.valid || j::raw(record, "passed") != "true" || contains(line, "海") || contains(line, "after") {
+            if !record.valid || j::raw(record, "passed") != "true" || j::raw(record, "agreement") != "true" || j::raw(result, "isError") != "false" {
+                print("verdict");
+                return;
+            }
+            if contains(line, "source_text") || contains(line, "array_copy") || contains(line, "青空") || contains(line, "海") || contains(line, "after") {
+                print("disclosure");
+                return;
+            }
+            if contains(line, "saved-ir") != (count == 11) || contains(line, "saved-vm") != (count == 11) {
                 print("verdict");
                 return;
             }
         }
         count = count + 1;
     }
-    if count == 14 {
+    if count == 17 {
         print("ok");
     } else {
         print(count);

@@ -10,6 +10,9 @@
 {"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"paletta_verify","arguments":{"name":"../sum"}}}
 {"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"paletta_verify","arguments":{"name":"sum","command":"not-allowed"}}}
 {"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"cerune_search","arguments":{"query":"\n"}}}
+{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"paletta_verify","arguments":{"name":"array"}}}
+{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"paletta_verify","arguments":{"name":"stop","images":true}}}
+{"jsonrpc":"2.0","id":13,"method":"tools/call","params":{"name":"cerune_search","arguments":{"query":"--image-stdin","language":"ja"}}}
 {"method":
 {"jsonrpc":"2.0","id":77,"\u0069d":3,"method":"ping"}
 {"jsonrpc":"2.0","id":"last","method":"ping"}
