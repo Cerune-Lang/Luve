@@ -2,6 +2,7 @@ import "std:io" as io;
 import "std:string" as str;
 import "std:option" as opt;
 import "pkg:paletta::json" as j;
+import "pkg:paletta::evidence" as evidence;
 
 fn contains(text: string, term: string) -> bool {
     opt::Option::<i64>::Some { value: i } = str::find(text, term) else {
@@ -10,14 +11,23 @@ fn contains(text: string, term: string) -> bool {
     return i >= 0;
 }
 
+fn matrix_rows() -> string {
+    mut rows: string = "[";
+    for (i: i64, route: string in ["hir", "mir", "ssa", "vm", "saved-ir", "saved-vm"]) {
+        if i > 0 { rows = concat(rows, ","); }
+        rows = j::join(array_copy([rows, evidence::row(route, 24), evidence::outcome(0, true, true, "null")]));
+    }
+    return concat(rows, "]");
+}
+
 fn main() -> void {
-    markers: [string; 17] = ["-32002", "protocolVersion", "paletta_verify", "cerune://docs/reference", "Resource not found", "\"hits\":[{", "\"cases\":[", "division-by-zero", "unknown-case", "-32602", "-32602", "array-index-out-of-bounds", "-32602", "cli.ja.md", "-32700", "-32700", "\"last\""];
+    markers: [string; 18] = ["-32002", "protocolVersion", "paletta_verify", "cerune://docs/reference", "Resource not found", "\"hits\":[{", "\"cases\":[", "division-by-zero", "unknown-case", "-32602", "-32602", "array-index-out-of-bounds", "-32602", "cli.ja.md", "matrix", "-32700", "-32700", "\"last\""];
     mut count: i64 = 0;
     while true {
         io::ReadLine::Line { text: line } = io::read_line(65536) else {
             break;
         };
-        if count >= 17 {
+        if count >= array_len(markers) {
             print("extra response");
             return;
         }
@@ -26,36 +36,40 @@ fn main() -> void {
             print(count);
             return;
         }
-        if count < 14 && j::raw(obj, "id") != j::decimal(count) {
+        if count < 15 && j::raw(obj, "id") != j::decimal(count) {
             print("wrong id");
             return;
         }
         if count == 6 {
             listing: = j::object(j::raw(j::object(j::raw(obj, "result")), "structuredContent"));
-            if j::raw(listing, "cases") != "[\"sum\",\"stop\",\"array\"]" || j::raw(listing, "image_cases") != "[\"sum\",\"array\"]" {
+            if j::raw(listing, "cases") != "[\"sum\",\"stop\",\"array\",\"matrix\"]" || j::raw(listing, "image_cases") != "[\"sum\",\"array\",\"matrix\"]" {
                 print("plan");
                 return;
             }
         }
-        if count == 7 || count == 11 {
+        if count == 7 || count == 11 || count == 14 {
             result: = j::object(j::raw(obj, "result"));
             record: = j::object(j::raw(result, "structuredContent"));
             if !record.valid || j::raw(record, "passed") != "true" || j::raw(record, "agreement") != "true" || j::raw(result, "isError") != "false" {
                 print("verdict");
                 return;
             }
-            if contains(line, "source_text") || contains(line, "array_copy") || contains(line, "青空") || contains(line, "海") || contains(line, "after") {
+            if count == 14 && (j::field(record, "case") != "matrix" || j::raw(record, "routes") != matrix_rows()) {
+                print("matrix");
+                return;
+            }
+            if contains(line, "seats") || contains(line, "[[1, 8, 3]]") || contains(line, "[[1, 2, 3]]") || contains(line, "source_text") || contains(line, "array_copy") || contains(line, "青空") || contains(line, "海") || contains(line, "after") {
                 print("disclosure");
                 return;
             }
-            if contains(line, "saved-ir") != (count == 11) || contains(line, "saved-vm") != (count == 11) {
+            if contains(line, "saved-ir") != (count != 7) || contains(line, "saved-vm") != (count != 7) {
                 print("verdict");
                 return;
             }
         }
         count = count + 1;
     }
-    if count == 17 {
+    if count == array_len(markers) {
         print("ok");
     } else {
         print(count);

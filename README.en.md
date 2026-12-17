@@ -12,7 +12,7 @@ Luve is a local [MCP server](https://modelcontextprotocol.io/specification/2025-
 
 ## Check the project
 
-Use the [pinned Cerune build](https://github.com/Cerune-Lang/Cerune/commit/5741aab28f6d0bd4a81bba2f6a43a3a9d941530b) on Windows x64 or Linux x64. In that checkout run `cargo build --locked --release --bin cerune --example subprocess_linux_supervisor` and add its `target/release` to PATH.
+Use the [pinned Cerune build](https://github.com/Cerune-Lang/Cerune/commit/ceab7599b16b861fc986a7242d2c39aa31857344) on Windows x64 or Linux x64. In that checkout run `cargo build --locked --release --bin cerune --example subprocess_linux_supervisor` and add its `target/release` to PATH.
 
 ```sh
 git clone --recurse-submodules https://github.com/Cerune-Lang/Luve.git
@@ -59,7 +59,7 @@ Review [the requested permissions](Cerune.permissions.toml) and check the SHA-25
         "--manifest", "/path/to/Luve/Cerune.toml",
         "--allow-read", "/path/to/Luve",
         "--route", "vm",
-        "--permissions-sha256", "c3218fdb68d30e9adf0235e5e8f57afb090881d5ef5a4700483980616ce3b113",
+        "--permissions-sha256", "6e24de035460d705989b6559a1744067d204fe027184c8db2e03993b463cd448",
         "--file-root", "/path/to/Luve/target/desk"
       ]
     }
@@ -71,11 +71,11 @@ Open `cerune://docs/reference/language.ja.md` or call `cerune_search` with `{"qu
 
 ## Run reviewed examples
 
-Run [Paletta setup](vendor/Paletta/README.en.md) in `vendor/Paletta` to create its process configuration. Copy `plan.json`, `sum.ceru`, `stop.ceru` and `array.ceru` from `vendor/Paletta/examples` to `target/desk`. From Luve, check the plan and use the following stdio launch command.
+Run [Paletta setup](vendor/Paletta/README.en.md) in `vendor/Paletta` to create its process configuration. Copy `plan.json`, `sum.ceru`, `stop.ceru`, `array.ceru` and `matrix.ceru` from `vendor/Paletta/examples` to `target/desk`. From Luve, check the plan and use the following stdio launch command.
 
 ```sh
 cerune project plan luve-check --manifest Cerune.toml --route vm
-cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 c3218fdb68d30e9adf0235e5e8f57afb090881d5ef5a4700483980616ce3b113 --file-root target/desk --process-config vendor/Paletta/target/process.json -- plan.json
+cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 6e24de035460d705989b6559a1744067d204fe027184c8db2e03993b463cd448 --file-root target/desk --process-config vendor/Paletta/target/process.json -- plan.json
 ```
 
 Call `paletta_cases` to list all approved names in `cases` and the subset that checks saved IR and VM in `image_cases`. Pass just the name to `paletta_verify`.
@@ -85,6 +85,7 @@ Call `paletta_cases` to list all approved names in `cases` and the subset that c
 | `{"name":"stop"}` | Print 海 and a newline, then stop at division by zero on HIR, MIR, SSA and VM |
 | `{"name":"sum"}` | Print 16 and a newline on all six routes, including the saved programs |
 | `{"name":"array"}` | Print `["青空"]` and a newline, then stop at `a[1]` on all six routes |
+| `{"name":"matrix"}` | Change the second seat and check that the copy keeps the original value. The reply records the output size (24 bytes) and verdict for each of the six routes. |
 
 Check `structuredContent.passed` for the verdict and `routes` for output lengths and stop sites. The images and output text stay between Paletta and the compiler.
 
@@ -103,7 +104,7 @@ Supply two lowercase SHA-256 values from trusted builds. Set `compiler` to the o
 
 ```sh
 cerune project plan luve-evidence --manifest Cerune.toml --route vm
-cerune project run luve-evidence --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 c3218fdb68d30e9adf0235e5e8f57afb090881d5ef5a4700483980616ce3b113 --file-root target/reports -- "$compiler" "$elf"
+cerune project run luve-evidence --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 6e24de035460d705989b6559a1744067d204fe027184c8db2e03993b463cd448 --file-root target/reports -- "$compiler" "$elf"
 ```
 
 A mismatch gives “Record rejected” for that resource. Search covers the two summaries. Raw records and hashes stay local. To repeat a check, run Paletta or the LiseOS boot test and restart Luve with the new results.
