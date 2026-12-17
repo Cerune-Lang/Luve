@@ -39,7 +39,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           repository: Cerune-Lang/Cerune
-          ref: 53c8cd7560b5ed6ff84167348603490460b0a0f8
+          ref: 5741aab28f6d0bd4a81bba2f6a43a3a9d941530b
           path: target/compiler
           persist-credentials: false
       - name: Build the pinned compiler and supervisor
@@ -66,7 +66,7 @@ jobs:
           $empty = (New-Item -ItemType Directory target/empty).FullName
           $ce = $env:CERUNE_BIN
           $config = @('project','run','configure','--manifest','vendor/Paletta/Cerune.toml','--allow-read','vendor/Paletta/','--route','vm',
-                      '--permissions-sha256','eccd3d1efe8a9b1071419836669ee332736cfcd9cd71bb89da04e0c71bc27986','--file-root','target','--')
+                      '--permissions-sha256','59e735efb3eb57adb16eb7573da230d858ab2195c582759ec702fa7c2a63b84d','--file-root','target','--')
           if ($IsWindows) {
             & $ce @config windows $ce $empty
           } else {
@@ -82,17 +82,17 @@ jobs:
           foreach ($guide in 'reference/language.ja.md','reference/language.en.md','reference/cli.ja.md','reference/cli.en.md','design/architecture.ja.md','design/architecture.en.md','design/project-core.ja.md','design/project-core.en.md','design/observation-bundle.ja.md','design/observation-bundle.en.md') {
             Copy-Item -LiteralPath (Join-Path 'target/compiler/docs' $guide) -Destination $dir
           }
-          foreach ($file in 'plan.json','stop.ceru','sum.ceru') {
+          foreach ($file in 'plan.json','stop.ceru','sum.ceru','array.ceru') {
             Copy-Item -LiteralPath (Join-Path 'vendor/Paletta/examples' $file) -Destination $dir
           }
-          $common = @('--manifest','Cerune.toml','--allow-read','.','--permissions-sha256','9fb5280545c0dc160a255866d36112e2bf7e87dce3e4325745d9f4d12584d2e3')
+          $common = @('--manifest','Cerune.toml','--allow-read','.','--permissions-sha256','c3218fdb68d30e9adf0235e5e8f57afb090881d5ef5a4700483980616ce3b113')
           & $ce project plan luve-check --manifest Cerune.toml --route vm
           if ($LASTEXITCODE) { throw "verification grants" }
           & $ce project graph luve-check --manifest Cerune.toml --allow-read .
           if ($LASTEXITCODE) { throw 'dependency graph' }
           foreach ($route in 'hir','mir','ssa','vm') {
             $messages = @(Get-Content -Encoding utf8 tests/requests.jsonl | & $ce project run luve-check @common --route $route --file-root target/desk --process-config target/process.json -- plan.json)
-            if ($LASTEXITCODE -or $messages.Count -ne 14) { throw "$route session" }
+            if ($LASTEXITCODE -or $messages.Count -ne 17) { throw "$route session" }
             $status = $messages | & $ce project run check-replies @common --route vm
             if ($LASTEXITCODE -or $status -ne 'ok') { throw "$route replies" }
             if ($route -eq 'hir') { $expected = $messages -join "`n" }
@@ -102,7 +102,7 @@ jobs:
         shell: pwsh
         run: |
           $ce = $env:CERUNE_BIN
-          $common = @('--manifest','Cerune.toml','--allow-read','.','--permissions-sha256','9fb5280545c0dc160a255866d36112e2bf7e87dce3e4325745d9f4d12584d2e3')
+          $common = @('--manifest','Cerune.toml','--allow-read','.','--permissions-sha256','c3218fdb68d30e9adf0235e5e8f57afb090881d5ef5a4700483980616ce3b113')
           & $ce project plan luve-evidence --manifest Cerune.toml --route vm
           if ($LASTEXITCODE) { throw 'evidence grants' }
           foreach ($route in 'hir','mir','ssa','vm') {

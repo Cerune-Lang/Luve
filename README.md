@@ -12,7 +12,7 @@ Cerune で書いたローカルの [MCP サーバー](https://modelcontextprotoc
 
 ## プロジェクトを確認する
 
-Windows x64 または Linux x64 で [指定版の Cerune](https://github.com/Cerune-Lang/Cerune/commit/53c8cd7560b5ed6ff84167348603490460b0a0f8) を使います。Cerune のディレクトリで `cargo build --locked --release --bin cerune --example subprocess_linux_supervisor` を実行し、できた `target/release` を PATH に追加します。
+Windows x64 または Linux x64 で [指定版の Cerune](https://github.com/Cerune-Lang/Cerune/commit/5741aab28f6d0bd4a81bba2f6a43a3a9d941530b) を使います。Cerune のディレクトリで `cargo build --locked --release --bin cerune --example subprocess_linux_supervisor` を実行し、できた `target/release` を PATH に追加します。
 
 ```sh
 git clone --recurse-submodules https://github.com/Cerune-Lang/Luve.git
@@ -59,7 +59,7 @@ foreach ($name in 'language','cli','architecture','project-core','observation-bu
         "--manifest", "/path/to/Luve/Cerune.toml",
         "--allow-read", "/path/to/Luve",
         "--route", "vm",
-        "--permissions-sha256", "9fb5280545c0dc160a255866d36112e2bf7e87dce3e4325745d9f4d12584d2e3",
+        "--permissions-sha256", "c3218fdb68d30e9adf0235e5e8f57afb090881d5ef5a4700483980616ce3b113",
         "--file-root", "/path/to/Luve/target/desk"
       ]
     }
@@ -71,14 +71,24 @@ foreach ($name in 'language','cli','architecture','project-core','observation-bu
 
 ## 登録した作例を試す
 
-`vendor/Paletta` で [Paletta の準備](vendor/Paletta/README.md) を行い、子プロセスの設定を作ります。`vendor/Paletta/examples` の `plan.json`、`sum.ceru`、`stop.ceru` を Luve の `target/desk` にコピーします。Luve に戻り、計画を確認して次の起動コマンドをクライアントに指定します。
+`vendor/Paletta` で [Paletta の準備](vendor/Paletta/README.md) を行い、子プロセスの設定を作ります。`vendor/Paletta/examples` の `plan.json`、`sum.ceru`、`stop.ceru`、`array.ceru` を Luve の `target/desk` にコピーします。Luve に戻り、計画を確認して次の起動コマンドをクライアントに指定します。
 
 ```sh
 cerune project plan luve-check --manifest Cerune.toml --route vm
-cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 9fb5280545c0dc160a255866d36112e2bf7e87dce3e4325745d9f4d12584d2e3 --file-root target/desk --process-config vendor/Paletta/target/process.json -- plan.json
+cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 c3218fdb68d30e9adf0235e5e8f57afb090881d5ef5a4700483980616ce3b113 --file-root target/desk --process-config vendor/Paletta/target/process.json -- plan.json
 ```
 
-`paletta_verify` に `{"name":"stop"}` を渡すと、HIR・MIR・SSA・VM の先行出力と停止位置が期待どおりかを `structuredContent.passed` で確認できます。実行先・引数・ファイルの指定は起動側が管理します。クライアントへ渡せる資料と計画を選んでください。要求は1行64 KiB（LF を含む）までで、到着順に処理します。実行中の同期検証は取消通知で中断できず、同梱設定では子プロセスごとに5秒で打ち切ります。
+`paletta_cases` は `cases` に全作例、`image_cases` に保存した IR と VM 命令も照合する作例を返します。`paletta_verify` に渡すのは名前だけです。
+
+| 引数 | 確認する内容 |
+| --- | --- |
+| `{"name":"stop"}` | HIR・MIR・SSA・VM で「海」と改行を出力してゼロ除算で停止 |
+| `{"name":"sum"}` | 保存後を含む6経路で16と改行を出力 |
+| `{"name":"array"}` | 6経路で `["青空"]` と改行を出力して `a[1]` で停止 |
+
+`structuredContent.passed` で合否、`routes` で出力バイト数や停止位置を確認できます。保存データとプログラムの出力本文はコンパイラと Paletta の間で扱います。
+
+実行先・引数・ファイルの指定は起動側が管理します。クライアントへ渡せる資料と計画を選んでください。要求は1行64 KiB（LF を含む）までで、到着順に処理します。実行中の同期検証は取消通知で中断できず、同梱設定では子プロセスごとに5秒で打ち切ります。
 
 ## 保存した結果を読む
 
@@ -93,7 +103,7 @@ cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm -
 
 ```sh
 cerune project plan luve-evidence --manifest Cerune.toml --route vm
-cerune project run luve-evidence --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 9fb5280545c0dc160a255866d36112e2bf7e87dce3e4325745d9f4d12584d2e3 --file-root target/reports -- "$compiler" "$elf"
+cerune project run luve-evidence --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 c3218fdb68d30e9adf0235e5e8f57afb090881d5ef5a4700483980616ce3b113 --file-root target/reports -- "$compiler" "$elf"
 ```
 
 一致しない項目には「記録不一致」と表示します。検索対象はこの2件の要約です。元の本文とハッシュは手元に残ります。再検証は Paletta や LiseOS 側で行い、起動し直して新しい結果を読みます。

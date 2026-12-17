@@ -23,8 +23,8 @@ fn tool(id: string, data: string, failed: bool) -> void {
 
 fn tools(enabled: bool) -> string {
     search: = "{\"name\":\"cerune_search\",\"description\":\"Find literal text in the available resources. ASCII ignores case. Byte offsets are measured from the start of the resource.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":128},\"language\":{\"type\":\"string\",\"enum\":[\"ja\",\"en\"]}},\"required\":[\"query\"],\"additionalProperties\":false},\"annotations\":{\"readOnlyHint\":true,\"destructiveHint\":false,\"openWorldHint\":false}}";
-    cases: = "{\"name\":\"paletta_cases\",\"description\":\"List the approved examples.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{},\"required\":[],\"additionalProperties\":false},\"annotations\":{\"readOnlyHint\":true,\"destructiveHint\":false,\"openWorldHint\":false}}";
-    verify: = "{\"name\":\"paletta_verify\",\"description\":\"Run an approved case on HIR, MIR, SSA and VM. Return a redacted comparison.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"pattern\":\"^[a-z][a-z0-9_-]{0,47}$\"}},\"required\":[\"name\"],\"additionalProperties\":false},\"annotations\":{\"readOnlyHint\":false,\"destructiveHint\":false,\"openWorldHint\":false}}";
+    cases: = "{\"name\":\"paletta_cases\",\"description\":\"List approved case names and the subset that also checks saved IR and VM.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{},\"required\":[],\"additionalProperties\":false},\"annotations\":{\"readOnlyHint\":true,\"destructiveHint\":false,\"openWorldHint\":false}}";
+    verify: = "{\"name\":\"paletta_verify\",\"description\":\"Compare HIR, MIR, SSA and VM for one approved case. The plan may also require saved IR and VM. Return a redacted comparison.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"pattern\":\"^[a-z][a-z0-9_-]{0,47}$\"}},\"required\":[\"name\"],\"additionalProperties\":false},\"annotations\":{\"readOnlyHint\":false,\"destructiveHint\":false,\"openWorldHint\":false}}";
     mut items: string = search;
     if enabled {
         items = j::join(array_copy([search, ",", cases, ",", verify]));
@@ -59,7 +59,7 @@ fn call(id: string, params: j::Object, borrow pages: [guides::Page], book: plan:
             }
         }
     } else if book.compiler != "" && name == "paletta_cases" && n == 0 {
-        tool(id, concat(concat("{\"cases\":", plan::list(book)), "}"), false);
+        tool(id, j::join(array_copy(["{\"cases\":", plan::list(book), ",\"image_cases\":", plan::image_cases(book), "}"])), false);
         return;
     } else if book.compiler != "" && name == "paletta_verify" && n == 1 {
         checked: = harness::verify(book, j::field(args, "name"), "");
