@@ -12,7 +12,7 @@ Luve is a local [MCP server](https://modelcontextprotocol.io/specification/2025-
 
 ## Check the project
 
-Use the [pinned Cerune build](https://github.com/Cerune-Lang/Cerune/commit/ceab7599b16b861fc986a7242d2c39aa31857344) on Windows x64 or Linux x64. In that checkout run `cargo build --locked --release --bin cerune --example subprocess_linux_supervisor` and add its `target/release` to PATH.
+Extract the Windows x64 or Linux x64 `cerune-kit` from [Cerune v0.12.0](https://github.com/Cerune-Lang/Cerune/releases/tag/v0.12.0) and put the directory containing `cerune` on PATH.
 
 ```sh
 git clone --recurse-submodules https://github.com/Cerune-Lang/Luve.git
@@ -25,7 +25,7 @@ cerune project plan luve --manifest Cerune.toml --route vm
 
 For an existing clone, run `git submodule update --init`. [Cerune.toml](Cerune.toml) maps the imports `pkg:paletta::json`, `plan`, `verify` and `evidence` to [Paletta](https://github.com/Cerune-Lang/Paletta). [Cerune.lock](Cerune.lock) pins the manifest and library sources. Run `cerune project graph luve --manifest Cerune.toml --allow-read .` to trace imports.
 
-[CI](.github/workflows/check.yml) also runs the `sum` and `stop` cases from `vendor/Paletta` on v0.11.0. Checking Luve’s dependencies requires the development compiler above for `str::slice`.
+[CI](.github/workflows/check.yml) reads ten guides from the same release and uses examples from the pinned Paletta submodule to compare 18 replies across HIR, MIR, SSA and VM.
 
 ## Read and search manuals
 

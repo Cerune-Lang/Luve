@@ -12,7 +12,7 @@ Cerune で書いたローカルの [MCP サーバー](https://modelcontextprotoc
 
 ## プロジェクトを確認する
 
-Windows x64 または Linux x64 で [指定版の Cerune](https://github.com/Cerune-Lang/Cerune/commit/ceab7599b16b861fc986a7242d2c39aa31857344) を使います。Cerune のディレクトリで `cargo build --locked --release --bin cerune --example subprocess_linux_supervisor` を実行し、できた `target/release` を PATH に追加します。
+Windows x64 または Linux x64 用の [Cerune v0.12.0](https://github.com/Cerune-Lang/Cerune/releases/tag/v0.12.0) から `cerune-kit` を展開し、`cerune` のあるディレクトリを PATH に加えます。
 
 ```sh
 git clone --recurse-submodules https://github.com/Cerune-Lang/Luve.git
@@ -25,7 +25,7 @@ cerune project plan luve --manifest Cerune.toml --route vm
 
 取得済みなら `git submodule update --init` を実行します。[Cerune.toml](Cerune.toml) で [Paletta](https://github.com/Cerune-Lang/Paletta) を登録し、`pkg:paletta::json` など4つのライブラリを参照します。[Cerune.lock](Cerune.lock) で読み込むマニフェストとソースを固定します。参照先は `cerune project graph luve --manifest Cerune.toml --allow-read .` で確認できます。
 
-v0.11.0 でも [CI](.github/workflows/check.yml) で `vendor/Paletta` の `sum` と `stop` を試せます。Luve の依存先を検査するには、`str::slice` を使える上記の開発版が必要です。
+[CI](.github/workflows/check.yml) は同じ版のガイド10件を読み、同梱した Paletta の作例を使って、18件の応答を HIR・MIR・SSA・VM で照合します。
 
 ## 資料を読み、検索する
 
