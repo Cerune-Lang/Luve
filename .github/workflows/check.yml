@@ -22,10 +22,25 @@ jobs:
         with:
           persist-credentials: false
           submodules: true
-      - name: Install the published reference compiler
-        uses: Cerune-Lang/setup-cerune@664badd0a1afaf8ac2e21f21433e4808cb8a173f
+      - name: Install Cerune and its matching process runtime
+        id: compiler
+        uses: Cerune-Lang/setup-cerune@24c96657c764d3f2a61749d9f3815464ad10cae2
         with:
-          version: '0.11.0'
+          version: '0.12.0'
+      - name: Read the ten guides from the matching release
+        uses: actions/checkout@v6
+        with:
+          repository: Cerune-Lang/Cerune
+          ref: 1cd4dd3aac3d781ace4eca598f0d480428bad7ce # v0.12.0
+          path: target/compiler
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /docs/reference/language.*.md
+            /docs/reference/cli.*.md
+            /docs/design/architecture.*.md
+            /docs/design/project-core.*.md
+            /docs/design/observation-bundle.*.md
       - name: Run registered Paletta examples on the published kit
         shell: pwsh
         run: |
@@ -35,21 +50,12 @@ jobs:
             cerune project test --manifest vendor/Paletta/Cerune.toml --tests vendor/Paletta/Cerune.test.toml --allow-read vendor/Paletta/ --case $caseName
             if ($LASTEXITCODE) { throw "published compiler failed $caseName" }
           }
-      # The published kit predates --source-stdin and process memory limits.
-      - uses: actions/checkout@v6
-        with:
-          repository: Cerune-Lang/Cerune
-          ref: ceab7599b16b861fc986a7242d2c39aa31857344
-          path: target/compiler
-          persist-credentials: false
-      - name: Build the pinned compiler and supervisor
-        working-directory: target/compiler
-        run: cargo build --locked --release --bin cerune --example subprocess_linux_supervisor
       - name: Validate targets and run the four-route test plan
         shell: pwsh
+        env:
+          CERUNE_BIN: ${{ steps.compiler.outputs.cerune }}
         run: |
-          $exe = if ($IsWindows) { "cerune.exe" } else { "cerune" }
-          $ce = (Resolve-Path "target/compiler/target/release/$exe").Path
+          $ce = $env:CERUNE_BIN
           & $ce project lock --manifest Cerune.toml --allow-read . --check
           if ($LASTEXITCODE) { throw "dependency lock" }
           & $ce project check --manifest Cerune.toml --allow-read . --sources
@@ -62,7 +68,7 @@ jobs:
       - name: Prepare the registered compiler
         shell: pwsh
         run: |
-          $bin = (Resolve-Path target/compiler/target/release).Path
+          $bin = Split-Path -Parent $env:CERUNE_BIN
           $empty = (New-Item -ItemType Directory target/empty).FullName
           $ce = $env:CERUNE_BIN
           $config = @('project','run','configure','--manifest','vendor/Paletta/Cerune.toml','--allow-read','vendor/Paletta/','--route','vm',
@@ -70,7 +76,7 @@ jobs:
           if ($IsWindows) {
             & $ce @config windows $ce $empty
           } else {
-            & $ce @config linux $ce $empty "$bin/examples/subprocess_linux_supervisor"
+            & $ce @config linux $ce $empty "$bin/process-runtime/bin/cerune-process-supervisor"
           }
           if ($LASTEXITCODE -or !(Test-Path target/process.json)) { throw "configuration failed" }
       - name: Compare MCP requests on four routes
