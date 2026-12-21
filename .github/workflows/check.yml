@@ -99,10 +99,22 @@ jobs:
           foreach ($route in 'hir','mir','ssa','vm') {
             $messages = @(Get-Content -Encoding utf8 tests/requests.jsonl | & $ce project run luve-check @common --route $route --file-root target/desk --process-config target/process.json -- plan.json)
             if ($LASTEXITCODE -or $messages.Count -ne 18) { throw "$route session" }
-            $status = $messages | & $ce project run check-replies @common --route vm
-            if ($LASTEXITCODE -or $status -ne 'ok') { throw "$route replies" }
-            if ($route -eq 'hir') { $expected = $messages -join "`n" }
-            elseif (($messages -join "`n") -cne $expected) { throw "$route disagrees with HIR" }
+            if ($route -eq 'hir') { $expected = $messages }
+            elseif (![string]::Equals(($messages -join "`n"), ($expected -join "`n"), [StringComparison]::Ordinal)) {
+              throw "$route disagrees with HIR"
+            }
+            # Reuse the HIR transcript. Checking a shortened or extended copy
+            # needs no additional compiler subprocesses from Paletta.
+            foreach ($case in @(
+              @{ lines = $expected; want = 'ok' }
+              @{ lines = $expected[0..16]; want = '17' }
+              @{ lines = $expected + $expected[-1]; want = 'extra response' }
+            )) {
+              $status = @($case.lines | & $ce project run check-replies @common --route $route)
+              if ($LASTEXITCODE -or $status.Count -ne 1 -or $status[0] -cne $case.want) {
+                throw "$route failed to check $($case.lines.Count) replies"
+              }
+            }
           }
       - name: Read synthetic machine results without granting process access
         shell: pwsh

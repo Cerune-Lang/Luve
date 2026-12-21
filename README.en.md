@@ -91,6 +91,30 @@ Check `structuredContent.passed` for the verdict and `routes` for output lengths
 
 Only the operator chooses the executable, arguments and approved files. Review documents and plans before sharing them with any client. Requests run in order (64 KiB per line including LF). Cancellation cannot interrupt a synchronous check. The bundled configuration allows five seconds per child.
 
+### Replay the same replies with a saved checker
+
+[CI](.github/workflows/check.yml) compares replies to the [test requests](tests/requests.jsonl). It also runs the [checker](tests/replies.ceru) on HIR, MIR, SSA and VM. The expected output is `ok` for the complete 18 replies, `17` when the last reply is missing and `extra response` when it appears twice.
+
+To try the saved checker, finish the setup above with the ten v0.12.0 guides. Keep the published `cerune` on PATH. Set `CERUNE_DEV` to the absolute path of a [compiler that can save line reads](https://github.com/Cerune-Lang/Cerune/pull/630) and run this shell script from the Luve root.
+
+```sh
+set -eu
+dir=$(mktemp -d target/replies.XXXXXXXX)
+cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm \
+  --permissions-sha256 6e24de035460d705989b6559a1744067d204fe027184c8db2e03993b463cd448 \
+  --file-root target/desk --process-config vendor/Paletta/target/process.json -- plan.json \
+  < tests/requests.jsonl > "$dir/replies.jsonl"
+for route in ir vm; do
+  "$CERUNE_DEV" project build "$route" check-replies --manifest Cerune.toml \
+    --allow-read . --include-sources -o "$dir/$route.json"
+  result=$("$CERUNE_DEV" run-image "$route" "$dir/$route.json" --allow-stdin < "$dir/replies.jsonl")
+  test "$result" = ok
+  printf '%s %s\n' "$route" "$result"
+done
+```
+
+Expect `ir ok` followed by `vm ok`. Only the initial session invokes Paletta. Both replays read the same replies. The saved programs include full source text. Use only the test guides and replies.
+
 ## Read saved results
 
 Place the two files below in an empty `target/reports`. Luve reads them on startup and returns fixed summaries.
