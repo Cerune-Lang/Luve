@@ -91,6 +91,30 @@ cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm -
 
 実行先・引数・ファイルの指定は起動側が管理します。クライアントへ渡せる資料と計画を選んでください。要求は1行64 KiB（LF を含む）までで、到着順に処理します。実行中の同期検証は取消通知で中断できず、同梱設定では子プロセスごとに5秒で打ち切ります。
 
+### 検査プログラムを保存して同じ応答を試す
+
+[CI](.github/workflows/check.yml) は [テスト用の要求](tests/requests.jsonl)への応答を照合します。[検査プログラム](tests/replies.ceru) も HIR・MIR・SSA・VM で実行します。18件の検査が通ると `ok`、最後の1件を取り除くと `17`、1件重ねると `extra response` と表示します。
+
+開発版では、この検査プログラムを保存して実行できます。上の準備を済ませ、資料には v0.12.0 の10件を使います。`cerune` は公開版のまま、`CERUNE_DEV` に [行入力の保存に対応するコンパイラ](https://github.com/Cerune-Lang/Cerune/pull/630)の絶対パスを指定し、Luve のルートで次のシェルスクリプトを実行します。
+
+```sh
+set -eu
+dir=$(mktemp -d target/replies.XXXXXXXX)
+cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm \
+  --permissions-sha256 6e24de035460d705989b6559a1744067d204fe027184c8db2e03993b463cd448 \
+  --file-root target/desk --process-config vendor/Paletta/target/process.json -- plan.json \
+  < tests/requests.jsonl > "$dir/replies.jsonl"
+for route in ir vm; do
+  "$CERUNE_DEV" project build "$route" check-replies --manifest Cerune.toml \
+    --allow-read . --include-sources -o "$dir/$route.json"
+  result=$("$CERUNE_DEV" run-image "$route" "$dir/$route.json" --allow-stdin < "$dir/replies.jsonl")
+  test "$result" = ok
+  printf '%s %s\n' "$route" "$result"
+done
+```
+
+`ir ok`、`vm ok` の順に表示されます。Paletta を呼び出すのは応答を作る最初の1回です。再実行には同じ応答を渡します。保存ファイルはソース全文を含むので、テスト用の資料と応答だけを使ってください。
+
 ## 保存した結果を読む
 
 空の `target/reports` に次の2件を置きます。起動時に読み、確認できた結果を定型文で返します。
