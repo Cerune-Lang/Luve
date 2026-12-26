@@ -31,5 +31,22 @@ fn main() -> void {
         print("control");
         return;
     }
+    entries: [g::Page; 2] = [
+        g::Page { uri: "en", name: "index", lang: "en", body: "Tests/ É" },
+        g::Page { uri: "ja", name: "guide", lang: "ja", body: "試験 Tests/ tests/\r\ntests/A.ceru" }
+    ];
+    dirs: = g::search(borrow entries, "tests/", "ja");
+    if dirs != "{\"hits\":[{\"uri\":\"ja\",\"line\":1,\"start\":7,\"end\":13,\"text\":\"試験 Tests/ tests/\"},{\"uri\":\"ja\",\"line\":2,\"start\":22,\"end\":28,\"text\":\"tests/A.ceru\"}]}" {
+        print("directory");
+        return;
+    }
+    if !contains(g::search(borrow entries, "試", "ja"), "\"start\":0,\"end\":3") || !contains(g::search(borrow entries, "/", "en"), "\"start\":5,\"end\":6") {
+        print("first byte");
+        return;
+    }
+    if g::search(borrow entries, "é", "en") != "{\"hits\":[]}" {
+        print("ASCII only");
+        return;
+    }
     print("ok");
 }
