@@ -69,6 +69,28 @@ foreach ($name in 'language','cli','architecture','project-core','observation-bu
 
 例として `cerune://docs/reference/language.ja.md` を開けます。`cerune_search` に `{"query":"print","language":"ja"}` を渡すと、1行1件、最大12件を返します。検索語は1〜128文字（Unicode スカラー値）で、英字は ASCII の大小を同一視します。行番号は1から、UTF-8 のバイト位置は0から数え、終端は一致の直後です。資料は起動時に各1 MiBまで読みます。
 
+### サーバーを保存して起動を確かめる（開発版）
+
+上の `project run` は公開版 v0.12.0 で使えます。サーバー本体を保存するには、複数ファイルの合計が32 KiBを超えるプログラムに対応した [Cerune 開発版（IR 46・VM 40）](https://github.com/Cerune-Lang/Cerune/pull/645) を使います。`CERUNE_DEV` にその実行ファイルの絶対パスを指定し、資料10件を用意した Luve のルートで実行してください。
+
+```sh
+set -eu
+dir=$(mktemp -d target/luve.XXXXXXXX)
+for route in ir vm; do
+  "$CERUNE_DEV" project build "$route" luve --manifest Cerune.toml \
+    --allow-read . --include-sources -o "$dir/$route.json"
+  reply=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"ping"}' |
+    "$CERUNE_DEV" run-image "$route" "$dir/$route.json" --allow-stdin \
+      --manifest Cerune.toml --target luve \
+      --permissions-sha256 6e24de035460d705989b6559a1744067d204fe027184c8db2e03993b463cd448 \
+      --file-root target/desk)
+  printf '%s %s\n' "$route" "$reply"
+  test "$reply" = '{"jsonrpc":"2.0","id":1,"result":{}}'
+done
+```
+
+`ir` と `vm` の各行に同じ `ping` 応答が出れば成功です。保存ファイルには依存先を含むソース全文が入ります。自分でビルドしたファイルを使い、標準入力と資料フォルダへのアクセスは起動時に指定します。
+
 ## 登録した作例を試す
 
 `vendor/Paletta` で [Paletta の準備](vendor/Paletta/README.md) を行い、子プロセスの設定を作ります。`vendor/Paletta/examples` の `plan.json`、`sum.ceru`、`stop.ceru`、`array.ceru`、`matrix.ceru` を Luve の `target/desk` にコピーします。Luve に戻り、計画を確認して次の起動コマンドをクライアントに指定します。

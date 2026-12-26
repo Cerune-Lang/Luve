@@ -69,6 +69,28 @@ Review [the requested permissions](Cerune.permissions.toml) and check the SHA-25
 
 Open `cerune://docs/reference/language.ja.md` or call `cerune_search` with `{"query":"print","language":"en"}`. A literal query takes 1–128 Unicode scalars. ASCII ignores case. Up to 12 hits, one per line. Lines start at 1. UTF-8 byte positions start at 0 and exclude the end. Restart to reload edited manuals (1 MiB each).
 
+### Save the server and check that it starts (development build)
+
+The `project run` example above works with the v0.12.0 release. To save Luve itself, use a [Cerune development build with IR 46 and VM 40](https://github.com/Cerune-Lang/Cerune/pull/645) that supports projects with more than 32 KiB of source across multiple files. Set `CERUNE_DEV` to the absolute path of that executable. With all ten manuals in place, run this script from the Luve root.
+
+```sh
+set -eu
+dir=$(mktemp -d target/luve.XXXXXXXX)
+for route in ir vm; do
+  "$CERUNE_DEV" project build "$route" luve --manifest Cerune.toml \
+    --allow-read . --include-sources -o "$dir/$route.json"
+  reply=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"ping"}' |
+    "$CERUNE_DEV" run-image "$route" "$dir/$route.json" --allow-stdin \
+      --manifest Cerune.toml --target luve \
+      --permissions-sha256 6e24de035460d705989b6559a1744067d204fe027184c8db2e03993b463cd448 \
+      --file-root target/desk)
+  printf '%s %s\n' "$route" "$reply"
+  test "$reply" = '{"jsonrpc":"2.0","id":1,"result":{}}'
+done
+```
+
+The `ir` and `vm` lines should show the same `ping` reply. Each image includes the full source of Luve and its dependencies. Run images you built yourself and grant access to stdin and the manuals directory at launch.
+
 ## Run reviewed examples
 
 Run [Paletta setup](vendor/Paletta/README.en.md) in `vendor/Paletta` to create its process configuration. Copy `plan.json`, `sum.ceru`, `stop.ceru`, `array.ceru` and `matrix.ceru` from `vendor/Paletta/examples` to `target/desk`. From Luve, check the plan and use the following stdio launch command.
