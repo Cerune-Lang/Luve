@@ -104,6 +104,13 @@ pub fn search(borrow pages: [Page], query: string, lang: string) -> string {
         return "";
     }
     table: = prefix(query);
+    // Most bytes are not the first byte of a match. Compare both ASCII
+    // spellings directly before entering the prefix search.
+    first: = fold(query[0]);
+    mut upper: u8 = first;
+    if first >= 97u8 && first <= 122u8 {
+        upper = first - 32u8;
+    }
     mut result: string = "{\"hits\":[";
     mut hits: i64 = 0;
     for (p: i64, page: Page in borrow pages) {
@@ -115,7 +122,8 @@ pub fn search(borrow pages: [Page], query: string, lang: string) -> string {
         mut start: i64 = 0;
         mut n: i64 = 0;
         for (mut i: i64 = 0; i < byte_len(s); i = i + 1) {
-            if s[i] == 10u8 {
+            raw: = s[i];
+            if raw == 10u8 {
                 start = i + 1;
                 line = line + 1;
                 n = 0;
@@ -124,7 +132,10 @@ pub fn search(borrow pages: [Page], query: string, lang: string) -> string {
             if n == size {
                 continue;
             }
-            c: = fold(s[i]);
+            if n == 0 && raw != first && raw != upper {
+                continue;
+            }
+            c: = fold(raw);
             while n > 0 && fold(query[n]) != c {
                 n = table[n - 1];
             }

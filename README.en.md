@@ -69,6 +69,8 @@ Review [the requested permissions](Cerune.permissions.toml) and check the SHA-25
 
 Open `cerune://docs/reference/language.ja.md` or call `cerune_search` with `{"query":"print","language":"en"}`. A literal query takes 1–128 Unicode scalars. ASCII ignores case. Up to 12 hits, one per line. Lines start at 1. UTF-8 byte positions start at 0 and exclude the end. Restart to reload edited manuals (1 MiB each).
 
+To find where a project keeps its tests, try `{"query":"tests/","language":"en"}`. Look for `cerune://docs/design/project-core.en.md` in the results to see how to register a `.ceru` test entry. A broad query like `test` can reach the 12-hit limit in earlier guides.
+
 ### Save the server and check that it starts (development build)
 
 The `project run` example above works with the v0.12.0 release. To save Luve itself, use a [Cerune development build with IR 46 and VM 40](https://github.com/Cerune-Lang/Cerune/pull/645) that supports projects with more than 32 KiB of source across multiple files. Set `CERUNE_DEV` to the absolute path of that executable. With all ten manuals in place, run this script from the Luve root.
