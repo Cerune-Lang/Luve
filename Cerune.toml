@@ -15,6 +15,10 @@ path = "vendor/Paletta"
 kind = "application"
 entry = "src/luve.ceru"
 
+[targets.luve-exports]
+kind = "application"
+entry = "src/luve-exports.ceru"
+
 [targets.luve-evidence]
 kind = "application"
 entry = "src/luve-evidence.ceru"
