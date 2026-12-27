@@ -32,13 +32,18 @@ fn tools(enabled: bool) -> string {
     return concat(concat("{\"tools\":[", items), "]}");
 }
 
+// Omitting params or arguments means an empty object. Explicit null is invalid.
+fn optional_object(obj: j::Object, key: string) -> j::Object {
+    raw: = j::raw(obj, key);
+    if raw == "" {
+        return j::object("{}");
+    }
+    return j::object(raw);
+}
+
 fn call(id: string, params: j::Object, borrow pages: [guides::Page], book: plan::Plan) -> void {
     name: = j::field(params, "name");
-    mut raw: string = j::raw(params, "arguments");
-    if raw == "" {
-        raw = "{}";
-    }
-    args: = j::object(raw);
+    args: = optional_object(params, "arguments");
     if !args.valid {
         error(id, "-32602", "Invalid arguments");
         return;
@@ -54,7 +59,15 @@ fn call(id: string, params: j::Object, borrow pages: [guides::Page], book: plan:
         tool(id, j::join(array_copy(["{\"cases\":", plan::list(book), ",\"image_cases\":", plan::image_cases(book), "}"])), false);
         return;
     } else if book.compiler != "" && name == "paletta_verify" && n == 1 {
-        checked: = harness::verify(book, j::field(args, "name"), "");
+        j::Value::Text { text: case_name } = j::member(args, "name") else {
+            error(id, "-32602", "Expected a string for name");
+            return;
+        };
+        if case_name == "" {
+            error(id, "-32602", "Expected a nonempty name");
+            return;
+        }
+        checked: = harness::verify(book, case_name, "");
         tool(id, checked.record, !checked.passed);
         return;
     }
@@ -99,36 +112,33 @@ pub fn serve(borrow pages: [guides::Page], book: plan::Plan) -> void {
         io::ReadLine::Line { text: line } = io::read_line(65536) else {
             break;
         };
-        message: = j::object(line);
-        if !message.valid {
-            if j::valid(line) {
+        value: = j::read(line, 65536);
+        j::Value::Fields { fields: message } = value else {
+            j::Value::Error { reason: _, offset: _ } = value else {
                 error("null", "-32600", "Invalid Request");
-            } else {
-                error("null", "-32700", "Parse error");
-            }
+                continue;
+            };
+            error("null", "-32700", "Parse error");
             continue;
-        }
+        };
         method: = j::field(message, "method");
+        // Echo the original escapes and integer digits, including values beyond i64.
         id: = j::raw(message, "id");
         if j::field(message, "jsonrpc") != "2.0" || method == "" || j::raw(message, "result") != "" || j::raw(message, "error") != "" {
             error("null", "-32600", "Invalid Request");
             continue;
         }
+        if id != "" && !identifier(id) {
+            error("null", "-32600", "Invalid Request");
+            continue;
+        }
+        params: = optional_object(message, "params");
         if id == "" {
-            if method == "notifications/initialized" && (phase == Session::Negotiated {}) {
+            if params.valid && method == "notifications/initialized" && (phase == Session::Negotiated {}) {
                 phase = Session::Ready {};
             }
             continue;
         }
-        if !identifier(id) {
-            error("null", "-32600", "Invalid Request");
-            continue;
-        }
-        mut raw: string = j::raw(message, "params");
-        if raw == "" {
-            raw = "{}";
-        }
-        params: = j::object(raw);
         if !params.valid {
             error(id, "-32602", "Invalid params");
             continue;
@@ -149,7 +159,15 @@ pub fn serve(borrow pages: [guides::Page], book: plan::Plan) -> void {
         } else if method == "resources/templates/list" {
             result(id, "{\"resourceTemplates\":[]}");
         } else if method == "resources/read" {
-            data: = guides::read(borrow pages, j::field(params, "uri"));
+            j::Value::Text { text: uri } = j::member(params, "uri") else {
+                error(id, "-32602", "Expected a string for uri");
+                continue;
+            };
+            if uri == "" {
+                error(id, "-32602", "Expected a nonempty uri");
+                continue;
+            }
+            data: = guides::read(borrow pages, uri);
             if data == "" {
                 error(id, "-32002", "Resource not found");
             } else {

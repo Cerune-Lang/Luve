@@ -1,3 +1,4 @@
+import "std:env" as env;
 import "../src/guides.ceru" as guides;
 import "../src/session.ceru" as session;
 import "pkg:paletta::plan" as plan;
@@ -5,5 +6,13 @@ import "pkg:paletta::plan" as plan;
 fn main() -> void {
     page: = guides::Page { uri: "cerune://docs/test", name: "test", lang: "ja", body: "海" };
     pages: [guides::Page; 1] = [page];
-    session::serve(borrow pages, plan::empty());
+    mut book: plan::Plan = plan::empty();
+    // Expose paletta_verify with zero cases, so every lookup ends before compiler launch.
+    if env::arg_count() == 1 {
+        env::Argument::Value { text: mode } = env::arg(0) else { return; };
+        if mode == "--empty-plan" {
+            book = plan::Plan { compiler: "test", hash: "", cases: book.cases };
+        }
+    }
+    session::serve(borrow pages, book);
 }
