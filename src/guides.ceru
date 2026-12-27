@@ -1,6 +1,6 @@
 import "pkg:paletta::json" as j;
 import "std:fs" as fs;
-import "std:num" as num;
+import "std:result" as res;
 import "std:string" as str;
 
 pub type Page {
@@ -108,7 +108,7 @@ pub fn request(borrow pages: [Page], args: j::Object) -> string {
             at: = j::object(j::raw(args, name));
             if !at.valid || array_len(at.names) != 2 { return ""; }
             resume = j::field(at, "uri");
-            num::ParseI64::Value { value: n } = num::parse_i64(j::raw(at, "line")) else {
+            res::Result::<i64, j::ConversionError>::Ok { value: n } = j::as_i64(j::member(at, "line")) else {
                 return "";
             };
             if resume == "" || n < 1 || n > 1048576 { return ""; }

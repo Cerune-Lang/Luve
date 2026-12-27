@@ -99,7 +99,7 @@ foreach ($name in 'language','cli','architecture','project-core','observation-bu
 {"query":"test","uri":"cerune://docs/design/project-core.ja.md","after":{"uri":"cerune://docs/design/project-core.ja.md","line":120}}
 ```
 
-同じ検索語と条件のまま、指定行の次から読みます。全体検索では次の資料にも進みます。最後の応答は `hits` のみです。行番号は起動時の資料に対応するので、資料を差し替えて再起動したら最初から検索してください。
+同じ検索語と条件のまま、指定行の次から読みます。`after.line` は資料にある行の番号を 1〜1,048,576 の整数で指定します。[Paletta の JSON 変換](https://github.com/Cerune-Lang/Paletta/blob/072cfd822d2470ea866c3c5665e0d152781c3e5e/docs/json.ja.md)で `1` を整数として読み、`1.0`、`1e0`、`"1"` には引数エラーを返します。全体検索では次の資料にも進みます。最後の応答は `hits` のみです。行番号は起動時の資料に対応するので、資料を差し替えて再起動したら最初から検索してください。
 
 ### サーバーを保存して起動を確かめる（開発版）
 
@@ -171,7 +171,7 @@ done
 
 ## Native と WAT の公開関数を比べる
 
-`luve-exports` は起動時に [Paletta](https://github.com/Cerune-Lang/Paletta/blob/6f7c8c565c9620c456c897316b583e01acd69889/docs/exports.ja.md) で公開一覧を比較します。同じソースから作った Native と WAT の `exports.json` を、専用フォルダにそれぞれ `native.json` と `wat.json` という名前で置きます。各ファイルの上限は 32,768 バイトです。
+`luve-exports` は起動時に [Paletta](https://github.com/Cerune-Lang/Paletta/blob/072cfd822d2470ea866c3c5665e0d152781c3e5e/docs/exports.ja.md) で公開一覧を比較します。同じソースから作った Native と WAT の `exports.json` を、専用フォルダにそれぞれ `native.json` と `wat.json` という名前で置きます。各ファイルの上限は 32,768 バイトです。
 
 次の例は[架空の関数1件](tests/exports)で試せます。実際の比較では `--file-root` に上記のフォルダを指定します。
 
