@@ -69,11 +69,27 @@ foreach ($name in 'language','cli','architecture','project-core','observation-bu
 
 例として `cerune://docs/reference/language.ja.md` を開けます。`cerune_search` に `{"query":"print","language":"ja"}` を渡すと、1行1件、最大12件を返します。検索語は1〜128文字（Unicode スカラー値）で、英字は ASCII の大小を同一視します。行番号は1から、UTF-8 のバイト位置は0から数え、終端は一致の直後です。資料は起動時に各1 MiBまで読みます。
 
-プロジェクトのテストを置く場所を調べるときは、`{"query":"tests/","language":"ja"}` を試してください。`cerune://docs/design/project-core.ja.md` に、テスト用の `.ceru` ファイルを登録する例があります。`test` のように多くの行に一致する語を使うと、先に読んだ資料だけで12件に達することがあります。
+### 特定の資料を調べる
+
+テストの登録方法を知りたいときは、`cerune_search` に次の引数を渡します。
+
+```json
+{"query":"test","uri":"cerune://docs/design/project-core.ja.md"}
+```
+
+`uri` は `resources/list` にある資料から選びます。資料を指定するとその言語、全体を検索するときは既定で日本語を使います。資料と言語の両方を指定すると、両方が一致するかを検査します。
+
+続きを読むには、応答に `next` があるときにその値を次の呼出しの `after` に渡します。たとえば最後の一致がこの資料の120行目なら、次のように指定します。
+
+```json
+{"query":"test","uri":"cerune://docs/design/project-core.ja.md","after":{"uri":"cerune://docs/design/project-core.ja.md","line":120}}
+```
+
+同じ検索語と条件のまま、指定行の次から読みます。全体検索では次の資料にも進みます。最後の応答は `hits` のみです。行番号は起動時の資料に対応するので、資料を差し替えて再起動したら最初から検索してください。
 
 ### サーバーを保存して起動を確かめる（開発版）
 
-上の `project run` は公開版 v0.12.0 で使えます。サーバー本体を保存するには、複数ファイルの合計が32 KiBを超えるプログラムに対応した [Cerune 開発版（IR 46・VM 40）](https://github.com/Cerune-Lang/Cerune/pull/645) を使います。`CERUNE_DEV` にその実行ファイルの絶対パスを指定し、資料10件を用意した Luve のルートで実行してください。
+上の `project run` は公開版 v0.12.0 で使えます。サーバー本体を保存すると、IR と VM のどちらも JSON が 2 MiB を超えます。保存と読込みには [Cerune 開発版（IR 49・VM 43）](https://github.com/Cerune-Lang/Cerune/pull/670) を使います。`CERUNE_DEV` にその実行ファイルの絶対パスを指定し、資料10件を用意した Luve のルートで実行してください。
 
 ```sh
 set -eu

@@ -22,7 +22,7 @@ fn tool(id: string, data: string, failed: bool) -> void {
 }
 
 fn tools(enabled: bool) -> string {
-    search: = "{\"name\":\"cerune_search\",\"description\":\"Find literal text in the available resources. ASCII ignores case. Byte offsets are measured from the start of the resource.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":128},\"language\":{\"type\":\"string\",\"enum\":[\"ja\",\"en\"]}},\"required\":[\"query\"],\"additionalProperties\":false},\"annotations\":{\"readOnlyHint\":true,\"destructiveHint\":false,\"openWorldHint\":false}}";
+    search: = "{\"name\":\"cerune_search\",\"description\":\"Search the listed resources, up to 12 matching lines. Use uri from resources/list to search a single resource in its language. Otherwise language defaults to ja. Pass next as after with the same filters to continue. ASCII ignores case. Byte offsets are resource-relative.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":128},\"language\":{\"type\":\"string\",\"enum\":[\"ja\",\"en\"]},\"uri\":{\"type\":\"string\",\"minLength\":1},\"after\":{\"type\":\"object\",\"properties\":{\"uri\":{\"type\":\"string\",\"minLength\":1},\"line\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":1048576}},\"required\":[\"uri\",\"line\"],\"additionalProperties\":false}},\"required\":[\"query\"],\"additionalProperties\":false},\"annotations\":{\"readOnlyHint\":true,\"destructiveHint\":false,\"openWorldHint\":false}}";
     cases: = "{\"name\":\"paletta_cases\",\"description\":\"List approved case names and the subset that also checks saved IR and VM.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{},\"required\":[],\"additionalProperties\":false},\"annotations\":{\"readOnlyHint\":true,\"destructiveHint\":false,\"openWorldHint\":false}}";
     verify: = "{\"name\":\"paletta_verify\",\"description\":\"Compare HIR, MIR, SSA and VM for one approved case. The plan may also require saved IR and VM. Return a redacted comparison.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"pattern\":\"^[a-z][a-z0-9_-]{0,47}$\"}},\"required\":[\"name\"],\"additionalProperties\":false},\"annotations\":{\"readOnlyHint\":false,\"destructiveHint\":false,\"openWorldHint\":false}}";
     mut items: string = search;
@@ -45,18 +45,10 @@ fn call(id: string, params: j::Object, borrow pages: [guides::Page], book: plan:
     }
     n: = array_len(args.names);
     if name == "cerune_search" {
-        mut lang: string = "ja";
-        mut count: i64 = 1;
-        if j::raw(args, "language") != "" {
-            lang = j::field(args, "language");
-            count = 2;
-        }
-        if n == count {
-            hits: = guides::search(borrow pages, j::field(args, "query"), lang);
-            if hits != "" {
-                tool(id, hits, false);
-                return;
-            }
+        hits: = guides::request(borrow pages, args);
+        if hits != "" {
+            tool(id, hits, false);
+            return;
         }
     } else if book.compiler != "" && name == "paletta_cases" && n == 0 {
         tool(id, j::join(array_copy(["{\"cases\":", plan::list(book), ",\"image_cases\":", plan::image_cases(book), "}"])), false);

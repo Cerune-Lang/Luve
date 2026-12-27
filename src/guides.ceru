@@ -1,5 +1,6 @@
 import "pkg:paletta::json" as j;
 import "std:fs" as fs;
+import "std:num" as num;
 import "std:string" as str;
 
 pub type Page {
@@ -86,9 +87,47 @@ fn preview(body: string, start: i64, lo: i64, hi: i64) -> string {
     return j::part(body, a, b);
 }
 
+// A continuation is the last returned resource and line. All positions
+// refer to the pages loaded at startup, even when calls are interleaved.
+pub fn request(borrow pages: [Page], args: j::Object) -> string {
+    mut lang: string = "ja";
+    mut scope: string = "";
+    mut resume: string = "";
+    mut line: i64 = 0;
+    for (i: i64, name: string in borrow args.names) {
+        if name == "uri" {
+            scope = j::field(args, name);
+            if scope == "" { return ""; }
+            if j::raw(args, "language") == "" {
+                lang = "auto";
+            }
+        } else if name == "language" {
+            lang = j::field(args, name);
+            if lang != "ja" && lang != "en" { return ""; }
+        } else if name == "after" {
+            at: = j::object(j::raw(args, name));
+            if !at.valid || array_len(at.names) != 2 { return ""; }
+            resume = j::field(at, "uri");
+            num::ParseI64::Value { value: n } = num::parse_i64(j::raw(at, "line")) else {
+                return "";
+            };
+            if resume == "" || n < 1 || n > 1048576 { return ""; }
+            line = n;
+        } else if name != "query" {
+            return "";
+        }
+    }
+    return scan(borrow pages, j::field(args, "query"), lang, scope, resume, line);
+}
+
 pub fn search(borrow pages: [Page], query: string, lang: string) -> string {
+    if lang != "ja" && lang != "en" { return ""; }
+    return scan(borrow pages, query, lang, "", "", 0);
+}
+
+fn scan(borrow pages: [Page], query: string, lang: string, scope: string, resume: string, after: i64) -> string {
     size: = byte_len(query);
-    if (lang != "ja" && lang != "en") || size == 0 || size > 512 || str::scalar_count(query) > 128 {
+    if size == 0 || size > 512 || str::scalar_count(query) > 128 {
         return "";
     }
     mut visible: bool = false;
@@ -113,15 +152,29 @@ pub fn search(borrow pages: [Page], query: string, lang: string) -> string {
     }
     mut result: string = "{\"hits\":[";
     mut hits: i64 = 0;
+    mut next: string = "";
+    mut ready: bool = resume == "";
+    mut known: bool = scope == "";
     for (p: i64, page: Page in borrow pages) {
-        if page.lang != "both" && page.lang != lang {
-            continue;
-        }
+        if scope != "" && scope != page.uri { continue; }
+        if lang != "auto" && page.lang != "both" && page.lang != lang { continue; }
+        known = true;
         s: = page.body;
         mut line: i64 = 1;
         mut start: i64 = 0;
+        if !ready {
+            if page.uri != resume { continue; }
+            ready = true;
+            // Resume after a complete line. Preserve absolute UTF-8 offsets.
+            while line <= after {
+                if start == byte_len(s) { return ""; }
+                while start < byte_len(s) && s[start] != 10u8 { start = start + 1; }
+                if start < byte_len(s) { start = start + 1; }
+                line = line + 1;
+            }
+        }
         mut n: i64 = 0;
-        for (mut i: i64 = 0; i < byte_len(s); i = i + 1) {
+        for (mut i: i64 = start; i < byte_len(s); i = i + 1) {
             raw: = s[i];
             if raw == 10u8 {
                 start = i + 1;
@@ -145,6 +198,10 @@ pub fn search(borrow pages: [Page], query: string, lang: string) -> string {
             if n != size {
                 continue;
             }
+            // Only advertise another page if a thirteenth match exists.
+            if hits == 12 {
+                return j::join(array_copy([result, "],\"next\":", next, "}"]));
+            }
             lo: = i + 1 - size;
             if hits > 0 {
                 result = concat(result, ",");
@@ -152,9 +209,10 @@ pub fn search(borrow pages: [Page], query: string, lang: string) -> string {
             result = j::join(array_copy([result, "{\"uri\":", j::quote(page.uri), ",\"line\":", j::decimal(line), ",\"start\":", j::decimal(lo), ",\"end\":", j::decimal(i + 1), ",\"text\":", j::quote(preview(s, start, lo, i + 1)), "}"]));
             hits = hits + 1;
             if hits == 12 {
-                return concat(result, "]}");
+                next = j::join(array_copy(["{\"uri\":", j::quote(page.uri), ",\"line\":", j::decimal(line), "}"]));
             }
         }
     }
+    if !known || !ready { return ""; }
     return concat(result, "]}");
 }
