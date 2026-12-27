@@ -99,7 +99,7 @@ When a reply includes `next`, pass that value as `after` in your next call. For 
 {"query":"test","uri":"cerune://docs/design/project-core.en.md","after":{"uri":"cerune://docs/design/project-core.en.md","line":120}}
 ```
 
-Keep the query and filters unchanged. Search resumes on the following line and can continue into subsequent guides when searching all resources. The final page contains only `hits`. Positions refer to the guides loaded at startup. After updating the guides and restarting Luve, start a fresh search.
+Keep the query and filters unchanged. Use an existing line number from 1 to 1,048,576 for `after.line`. [Paletta’s JSON conversion](https://github.com/Cerune-Lang/Paletta/blob/072cfd822d2470ea866c3c5665e0d152781c3e5e/docs/json.en.md) accepts the integer `1`. Passing `1.0`, `1e0` or `"1"` results in an invalid argument error. Search resumes on the following line and can continue into subsequent guides when searching all resources. The final page contains only `hits`. Positions refer to the guides loaded at startup. After updating the guides and restarting Luve, start a fresh search.
 
 ### Save the server and check that it starts (development build)
 
@@ -171,7 +171,7 @@ Expect `ir ok` followed by `vm ok`. Only the initial session invokes Paletta. Bo
 
 ## Compare Native and WAT exports
 
-At startup `luve-exports` uses [Paletta](https://github.com/Cerune-Lang/Paletta/blob/6f7c8c565c9620c456c897316b583e01acd69889/docs/exports.en.md) to compare declarations. Place the two `exports.json` reports generated from the same sources in a dedicated folder as `native.json` and `wat.json`. Each file may contain up to 32,768 bytes.
+At startup `luve-exports` uses [Paletta](https://github.com/Cerune-Lang/Paletta/blob/072cfd822d2470ea866c3c5665e0d152781c3e5e/docs/exports.en.md) to compare declarations. Place the two `exports.json` reports generated from the same sources in a dedicated folder as `native.json` and `wat.json`. Each file may contain up to 32,768 bytes.
 
 This shell example uses [one synthetic function](tests/exports). Point `--file-root` at your folder for a real comparison.
 
