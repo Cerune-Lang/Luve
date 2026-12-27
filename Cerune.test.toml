@@ -51,16 +51,68 @@ stdout = '''
 {"jsonrpc":"2.0","id":6,"error":{"code":-32602,"message":"Unknown tool or invalid arguments"}}
 '''
 
+[tests.tool-input]
+target = "session-test"
+routes = ["hir", "mir", "ssa", "vm"]
+args = ["--empty-plan"]
+stdin = '''
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"suite","version":"1"}}}
+{"jsonrpc":"2.0","method":"notifications/initialized","params":null}
+{"jsonrpc":"2.0","id":2,"method":"resources/templates/list"}
+{"jsonrpc":"2.0","method":"notifications/initialized","params":[]}
+{"jsonrpc":"2.0","id":3,"method":"resources/templates/list"}
+{"jsonrpc":"2.0","method":"notifications/initialized","params":{}}
+{"jsonrpc":"2.0","id":4,"method":"resources/read"}
+{"jsonrpc":"2.0","id":5,"method":"resources/read","params":{"uri":null}}
+{"jsonrpc":"2.0","id":6,"method":"resources/read","params":{"uri":""}}
+{"jsonrpc":"2.0","id":7,"method":"resources/read","params":{"uri":"cerune://docs/missing"}}
+{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"paletta_verify","arguments":{"command":"private"}}}
+{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"paletta_verify","arguments":{"name":null}}}
+{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"paletta_verify","arguments":{"name":123}}}
+{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"paletta_verify","arguments":{"name":""}}}
+{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"paletta_verify","arguments":{"name":"../sum"}}}
+{"jsonrpc":"2.0","id":13,"method":"tools/call","params":{"name":"paletta_cases","arguments":null}}
+{"jsonrpc":"2.0","id":14,"method":"tools/call","params":{"name":"paletta_cases"}}
+'''
+[tests.tool-input.expect]
+termination = "normal"
+stdout = '''
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-11-25","capabilities":{"resources":{},"tools":{}},"serverInfo":{"name":"Luve","version":"0.2.0"}}}
+{"jsonrpc":"2.0","id":2,"error":{"code":-32002,"message":"Not initialized"}}
+{"jsonrpc":"2.0","id":3,"error":{"code":-32002,"message":"Not initialized"}}
+{"jsonrpc":"2.0","id":4,"error":{"code":-32602,"message":"Expected a string for uri"}}
+{"jsonrpc":"2.0","id":5,"error":{"code":-32602,"message":"Expected a string for uri"}}
+{"jsonrpc":"2.0","id":6,"error":{"code":-32602,"message":"Expected a nonempty uri"}}
+{"jsonrpc":"2.0","id":7,"error":{"code":-32002,"message":"Resource not found"}}
+{"jsonrpc":"2.0","id":8,"error":{"code":-32602,"message":"Expected a string for name"}}
+{"jsonrpc":"2.0","id":9,"error":{"code":-32602,"message":"Expected a string for name"}}
+{"jsonrpc":"2.0","id":10,"error":{"code":-32602,"message":"Expected a string for name"}}
+{"jsonrpc":"2.0","id":11,"error":{"code":-32602,"message":"Expected a nonempty name"}}
+{"jsonrpc":"2.0","id":12,"result":{"content":[{"type":"text","text":"{\"passed\":false,\"error\":\"unknown-case\"}"}],"structuredContent":{"passed":false,"error":"unknown-case"},"isError":true}}
+{"jsonrpc":"2.0","id":13,"error":{"code":-32602,"message":"Invalid arguments"}}
+{"jsonrpc":"2.0","id":14,"result":{"content":[{"type":"text","text":"{\"cases\":[],\"image_cases\":[]}"}],"structuredContent":{"cases":[],"image_cases":[]},"isError":false}}
+'''
+
 [tests.malformed]
 target = "session-test"
 routes = ["hir", "mir", "ssa", "vm"]
 stdin = '''
 {"method":
-{"jsonrpc":"2.0","id":1,"method":"ping"}
+{"jsonrpc":"2.0","id":77,"\u0069d":3,"method":"ping"}
+[]
+{"jsonrpc":"2.0","id":null,"method":"ping"}
+{"jsonrpc":"2.0","id":1,"method":"ping","params":null}
+{"jsonrpc":"2.0","id":9223372036854775808,"method":"ping"}
+{"jsonrpc":"2.0","id":"\u0031","method":"ping"}
 '''
 [tests.malformed.expect]
 termination = "normal"
 stdout = '''
 {"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}
-{"jsonrpc":"2.0","id":1,"result":{}}
+{"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}
+{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid Request"}}
+{"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid Request"}}
+{"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params"}}
+{"jsonrpc":"2.0","id":9223372036854775808,"result":{}}
+{"jsonrpc":"2.0","id":"\u0031","result":{}}
 '''

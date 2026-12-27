@@ -69,6 +69,19 @@ foreach ($name in 'language','cli','architecture','project-core','observation-bu
 
 例として `cerune://docs/reference/language.ja.md` を開けます。`cerune_search` に `{"query":"print","language":"ja"}` を渡すと、1行1件、最大12件を返します。検索語は1〜128文字（Unicode スカラー値）で、英字は ASCII の大小を同一視します。行番号は1から、UTF-8 のバイト位置は0から数え、終端は一致の直後です。資料は起動時に各1 MiBまで読みます。
 
+### クライアントから送る JSON を確認する
+
+`initialize` の応答を受け取ったら、`{"jsonrpc":"2.0","method":"notifications/initialized"}` を送ります。この通知の `params` は省略するか、`{}` などのオブジェクトを指定します。`null` や配列を送った場合は、Luve は次の初期化完了通知を待ちます。
+
+| 送った値 | 応答と次の操作 |
+| --- | --- |
+| `resources/read` の `params.uri` を省略、または `null`、数値、空文字列を指定 | `-32602`。`resources/list` から URI を選んで文字列で送ります。 |
+| 一覧にない URI を文字列で指定 | `-32002`（`Resource not found`）。起動中のサーバーで資料の一覧を確認します。 |
+| `paletta_verify` の `arguments.name` を省略、または `null`、数値、空文字列を指定 | `-32602`。`{"name":"sum"}` のように作例名を文字列で送ります。 |
+| 計画にない作例名を文字列で指定 | `structuredContent.error` が `unknown-case` になります。`paletta_cases` から名前を選びます。 |
+
+`id` に指定した整数の桁や文字列のエスケープ表記は応答にもそのまま残ります。たとえば `"\u0031"` には `"\u0031"` が返ります。[テスト計画](Cerune.test.toml) の `tool-input` と `malformed` で要求と応答を確認できます。
+
 ### 特定の資料を調べる
 
 テストの登録方法を知りたいときは、`cerune_search` に次の引数を渡します。

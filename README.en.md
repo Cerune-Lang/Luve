@@ -69,6 +69,19 @@ Review [the requested permissions](Cerune.permissions.toml) and check the SHA-25
 
 Open `cerune://docs/reference/language.ja.md` or call `cerune_search` with `{"query":"print","language":"en"}`. A literal query takes 1–128 Unicode scalars. ASCII ignores case. Up to 12 hits, one per line. Lines start at 1. UTF-8 byte positions start at 0 and exclude the end. Restart to reload edited manuals (1 MiB each).
 
+### Check the JSON your client sends
+
+After receiving the `initialize` reply, send `{"jsonrpc":"2.0","method":"notifications/initialized"}`. Omit `params` or supply an object such as `{}`. If you send `null` or an array, Luve keeps waiting for a valid notification.
+
+| Input | Reply and next step |
+| --- | --- |
+| Missing `params.uri` in `resources/read`, or a null, number or empty string | `-32602`. Send a URI from `resources/list` as a string. |
+| A URI string outside the list | `-32002` (`Resource not found`). Check the resources on the running server. |
+| Missing `arguments.name` in `paletta_verify`, or a null, number or empty string | `-32602`. Send a case name as a string, for example `{"name":"sum"}`. |
+| A case name outside the plan | `structuredContent.error` is `unknown-case`. Pick a name from `paletta_cases`. |
+
+Replies preserve the digits and string escapes of the request `id`. For example, `"\u0031"` comes back as `"\u0031"`. See `tool-input` and `malformed` in the [test plan](Cerune.test.toml) for complete exchanges.
+
 ### Search one guide
 
 To find how to register tests, pass these arguments to `cerune_search`.
