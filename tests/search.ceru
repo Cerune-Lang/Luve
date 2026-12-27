@@ -10,7 +10,79 @@ fn contains(text: string, term: string) -> bool {
     return i >= 0;
 }
 
+// The last line of one resource and the first of the next share one ordering.
+fn continuation() -> bool {
+    mut rows: string = "先頭\r\n";
+    for (mut i: i64 = 0; i < 12; i = i + 1) {
+        rows = concat(rows, "猫catCAT\r\n");
+    }
+    pages: [g::Page; 3] = [
+        g::Page { uri:"a", name:"a", lang:"ja", body:rows },
+        g::Page { uri:"b", name:"b", lang:"en", body:"cat" },
+        g::Page { uri:"c", name:"c", lang:"both", body:"雪\r\nCAT cat\ncat" }
+    ];
+    first: = g::search(borrow pages, "cat", "ja");
+    anchor: = j::raw(j::object(first), "next");
+    if anchor != "{\"uri\":\"a\",\"line\":13}" || contains(first, "\"uri\":\"c\"") {
+        return false;
+    }
+    last: = g::request(borrow pages, j::object(concat("{\"query\":\"cat\",\"after\":", concat(anchor, "}"))));
+    if last != "{\"hits\":[{\"uri\":\"c\",\"line\":2,\"start\":5,\"end\":8,\"text\":\"CAT cat\"},{\"uri\":\"c\",\"line\":3,\"start\":13,\"end\":16,\"text\":\"cat\"}]}" {
+        return false;
+    }
+    only: = g::request(borrow pages, j::object("{\"query\":\"cat\",\"uri\":\"a\"}"));
+    if !contains(only, "\"line\":13") || contains(only, "\"next\"") {
+        return false;
+    }
+    if g::request(borrow pages, j::object("{\"query\":\"cat\",\"uri\":\"c\"}")) != last {
+        return false;
+    }
+    if !contains(g::request(borrow pages, j::object("{\"query\":\"cat\",\"uri\":\"b\"}")), "\"uri\":\"b\"") {
+        return false;
+    }
+    within: = g::request(borrow pages, j::object("{\"query\":\"cat\",\"uri\":\"c\",\"after\":{\"uri\":\"c\",\"line\":2}}"));
+    if contains(within, "\"line\":2") || !contains(within, "\"line\":3") {
+        return false;
+    }
+    for (i: i64, field: string in [
+        "\"uri\":\"\"",
+        "\"uri\":null",
+        "\"uri\":\"b\",\"language\":\"ja\"",
+        "\"after\":{\"uri\":\"b\",\"line\":1}",
+        "\"uri\":\"c\",\"after\":{\"uri\":\"a\",\"line\":1}",
+        "\"after\":{\"uri\":\"a\",\"line\":15}",
+        "\"after\":{\"uri\":\"a\",\"line\":0}",
+        "\"after\":{\"uri\":\"a\",\"line\":\"2\"}",
+        "\"after\":{\"uri\":\"a\",\"line\":1.5}",
+        "\"after\":{\"uri\":\"a\",\"line\":1,\"extra\":true}",
+        "\"after\":null",
+        "\"language\":null",
+        "\"unknown\":1"
+    ]) {
+        args: = j::object(concat("{\"query\":\"cat\",", concat(field, "}")));
+        if !args.valid || g::request(borrow pages, args) != "" {
+            print(i);
+            return false;
+        }
+    }
+    // Within one resource, use the exact value sent by the previous call twice.
+    many: [g::Page; 1] = [
+        g::Page { uri:"a", name:"a", lang:"ja", body:concat(rows, concat(rows, "cat")) }
+    ];
+    mut found: string = g::search(borrow many, "cat", "ja");
+    for (end: string in ["13", "26"]) {
+        after: = j::raw(j::object(found), "next");
+        if after != concat("{\"uri\":\"a\",\"line\":", concat(end, "}")) { return false; }
+        found = g::request(borrow many, j::object(concat("{\"query\":\"cat\",\"after\":", concat(after, "}"))));
+    }
+    return contains(found, "\"line\":27") && !contains(found, "\"next\"");
+}
+
 fn main() -> void {
+    if !continuation() {
+        print("continuation");
+        return;
+    }
     mut line: string = "前\r\n";
     for (mut i: i64 = 0; i < 125; i = i + 1) {
         line = concat(line, "青");
