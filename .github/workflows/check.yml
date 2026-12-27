@@ -91,7 +91,7 @@ jobs:
           foreach ($file in 'plan.json','stop.ceru','sum.ceru','array.ceru','matrix.ceru') {
             Copy-Item -LiteralPath (Join-Path 'vendor/Paletta/examples' $file) -Destination $dir
           }
-          $common = @('--manifest','Cerune.toml','--allow-read','.','--permissions-sha256','6e24de035460d705989b6559a1744067d204fe027184c8db2e03993b463cd448')
+          $common = @('--manifest','Cerune.toml','--allow-read','.','--permissions-sha256','c197cc0878694bc16d6260d5376365e0c0826856e2a3c92b3d75bad0c75f83c0')
           & $ce project plan luve-check --manifest Cerune.toml --route vm
           if ($LASTEXITCODE) { throw "verification grants" }
           & $ce project graph luve-check --manifest Cerune.toml --allow-read .
@@ -120,7 +120,7 @@ jobs:
         shell: pwsh
         run: |
           $ce = $env:CERUNE_BIN
-          $common = @('--manifest','Cerune.toml','--allow-read','.','--permissions-sha256','6e24de035460d705989b6559a1744067d204fe027184c8db2e03993b463cd448')
+          $common = @('--manifest','Cerune.toml','--allow-read','.','--permissions-sha256','c197cc0878694bc16d6260d5376365e0c0826856e2a3c92b3d75bad0c75f83c0')
           & $ce project plan luve-evidence --manifest Cerune.toml --route vm
           if ($LASTEXITCODE) { throw 'evidence grants' }
           foreach ($route in 'hir','mir','ssa','vm') {
@@ -137,5 +137,40 @@ jobs:
               if ($pin -eq ('a'*64)) {
                 if ($cpu -notlike '*20, 10, 12*' -or $boot -notlike '*main reached*') { throw 'expected accepted records' }
               } elseif ($cpu -notlike '*rejected*' -or $boot -notlike '*rejected*') { throw 'expected rejected records' }
+            }
+          }
+      - name: Read only the Native and WAT declaration comparison
+        shell: pwsh
+        run: |
+          $ce = $env:CERUNE_BIN
+          $common = @('project','run','luve-exports','--manifest','Cerune.toml','--allow-read','.','--permissions-sha256','c197cc0878694bc16d6260d5376365e0c0826856e2a3c92b3d75bad0c75f83c0')
+          $dir = (New-Item -ItemType Directory -Path ('target/reports-' + [guid]::NewGuid().ToString('N'))).FullName
+          Copy-Item -LiteralPath tests/exports/native.json -Destination $dir
+          $wat = Get-Content -Raw -LiteralPath tests/exports/wat.json
+          $inputs = @(
+            @{ doc=$wat; status='Matched'; detail='count=1' }
+            @{ doc=$wat.Replace('"function":1','"function":0'); status='Different'; detail='function native-index=0' }
+            @{ doc='{"UnpublishedProbe":]'; status='Rejected'; detail='wat expected-value byte=20' }
+          )
+          foreach ($sample in $inputs) {
+            [IO.File]::WriteAllText((Join-Path $dir 'wat.json'), $sample.doc)
+            $expected = $null
+            foreach ($route in 'hir','mir','ssa','vm') {
+              $lines = @(Get-Content tests/exports.jsonl | & $ce @common --route $route --file-root $dir)
+              if ($LASTEXITCODE -or $lines.Count -ne 8) { throw "$route export session" }
+              $body = $lines -join "`n"
+              if ($expected -and $body -cne $expected) { throw "$route changed the replies" }
+              $expected = $body
+              if ($body -match 'UnpublishedProbe|cerune_checked_|cerune_export_|native\.json|wat\.json|internal_name') { throw 'raw report in reply' }
+              $rows = @($lines | ForEach-Object { $_ | ConvertFrom-Json })
+              if (($rows.id -join ',') -ne '1,2,3,4,5,6,7,8') { throw 'response order' }
+              $tools = $rows[1].result.tools
+              $resources = $rows[2].result.resources
+              if ($tools.Count -ne 1 -or $tools[0].name -ne 'cerune_search' -or $resources.Count -ne 1 -or $resources[0].uri -ne 'cerune://evidence/exports') { throw 'capabilities' }
+              $text = $rows[3].result.contents[0].text
+              if (!$text.StartsWith('Native / WAT | ' + $sample.status + ' / ') -or !$text.EndsWith(' | ' + $sample.detail)) { throw 'summary' }
+              $hits = $rows[4].result.structuredContent.hits
+              if ($hits.Count -ne 1 -or $hits[0].text -cne $text -or $rows[5].result.structuredContent.hits.Count -ne 0) { throw 'search results' }
+              if ($rows[6].error.code -ne -32002 -or $rows[7].error.code -ne -32602) { throw 'unexpected access' }
             }
           }

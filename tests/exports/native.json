@@ -1,0 +1,1 @@
+{"abi":"checked","annotate_origins":true,"exports":[{"function":1,"name":"UnpublishedProbe","origin":{"end":88,"file":1,"start":72},"parameters":["i32","i32"],"result":"i32","symbol":"cerune_checked_UnpublishedProbe"}],"reuse_loads":false,"schema":"cerune-native-library-v1","ssa":false,"target":"x86_64-unknown-linux-gnu"}

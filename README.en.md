@@ -9,6 +9,7 @@ Luve is a local [MCP server](https://modelcontextprotocol.io/specification/2025-
 | `luve` | `cerune_search` | Read ten Japanese and English manuals |
 | `luve-check` | `cerune_search`, `paletta_cases`, `paletta_verify` | Also read the reviewed plan and run the registered compiler |
 | `luve-evidence` | `cerune_search` | Read summaries of two saved checks |
+| `luve-exports` | `cerune_search` | Read the [Native and WAT declaration comparison](#compare-native-and-wat-exports) |
 
 ## Check the project
 
@@ -23,7 +24,7 @@ cerune project test --manifest Cerune.toml --tests Cerune.test.toml --allow-read
 cerune project plan luve --manifest Cerune.toml --route vm
 ```
 
-For an existing clone, run `git submodule update --init`. [Cerune.toml](Cerune.toml) maps the imports `pkg:paletta::json`, `plan`, `verify` and `evidence` to [Paletta](https://github.com/Cerune-Lang/Paletta). [Cerune.lock](Cerune.lock) pins the manifest and library sources. Run `cerune project graph luve --manifest Cerune.toml --allow-read .` to trace imports.
+For an existing clone, run `git submodule update --init`. [Cerune.toml](Cerune.toml) maps the imports `pkg:paletta::json`, `plan`, `verify`, `evidence` and `exports` to [Paletta](https://github.com/Cerune-Lang/Paletta). [Cerune.lock](Cerune.lock) pins the manifest and library sources. Run `cerune project graph luve --manifest Cerune.toml --allow-read .` to trace imports.
 
 [CI](.github/workflows/check.yml) reads ten guides from the same release and uses examples from the pinned Paletta submodule to compare 18 replies across HIR, MIR, SSA and VM.
 
@@ -59,7 +60,7 @@ Review [the requested permissions](Cerune.permissions.toml) and check the SHA-25
         "--manifest", "/path/to/Luve/Cerune.toml",
         "--allow-read", "/path/to/Luve",
         "--route", "vm",
-        "--permissions-sha256", "6e24de035460d705989b6559a1744067d204fe027184c8db2e03993b463cd448",
+        "--permissions-sha256", "c197cc0878694bc16d6260d5376365e0c0826856e2a3c92b3d75bad0c75f83c0",
         "--file-root", "/path/to/Luve/target/desk"
       ]
     }
@@ -113,7 +114,7 @@ for route in ir vm; do
   reply=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"ping"}' |
     "$CERUNE_DEV" run-image "$route" "$dir/$route.json" --allow-stdin \
       --manifest Cerune.toml --target luve \
-      --permissions-sha256 6e24de035460d705989b6559a1744067d204fe027184c8db2e03993b463cd448 \
+      --permissions-sha256 c197cc0878694bc16d6260d5376365e0c0826856e2a3c92b3d75bad0c75f83c0 \
       --file-root target/desk)
   printf '%s %s\n' "$route" "$reply"
   test "$reply" = '{"jsonrpc":"2.0","id":1,"result":{}}'
@@ -128,7 +129,7 @@ Run [Paletta setup](vendor/Paletta/README.en.md) in `vendor/Paletta` to create i
 
 ```sh
 cerune project plan luve-check --manifest Cerune.toml --route vm
-cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 6e24de035460d705989b6559a1744067d204fe027184c8db2e03993b463cd448 --file-root target/desk --process-config vendor/Paletta/target/process.json -- plan.json
+cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 c197cc0878694bc16d6260d5376365e0c0826856e2a3c92b3d75bad0c75f83c0 --file-root target/desk --process-config vendor/Paletta/target/process.json -- plan.json
 ```
 
 Call `paletta_cases` to list all approved names in `cases` and the subset that checks saved IR and VM in `image_cases`. Pass just the name to `paletta_verify`.
@@ -154,7 +155,7 @@ To try the saved checker, finish the setup above with the ten v0.12.0 guides. Ke
 set -eu
 dir=$(mktemp -d target/replies.XXXXXXXX)
 cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm \
-  --permissions-sha256 6e24de035460d705989b6559a1744067d204fe027184c8db2e03993b463cd448 \
+  --permissions-sha256 c197cc0878694bc16d6260d5376365e0c0826856e2a3c92b3d75bad0c75f83c0 \
   --file-root target/desk --process-config vendor/Paletta/target/process.json -- plan.json \
   < tests/requests.jsonl > "$dir/replies.jsonl"
 for route in ir vm; do
@@ -167,6 +168,27 @@ done
 ```
 
 Expect `ir ok` followed by `vm ok`. Only the initial session invokes Paletta. Both replays read the same replies. The saved programs include full source text. Use only the test guides and replies.
+
+## Compare Native and WAT exports
+
+At startup `luve-exports` uses [Paletta](https://github.com/Cerune-Lang/Paletta/blob/6f7c8c565c9620c456c897316b583e01acd69889/docs/exports.en.md) to compare declarations. Place the two `exports.json` reports generated from the same sources in a dedicated folder as `native.json` and `wat.json`. Each file may contain up to 32,768 bytes.
+
+This shell example uses [one synthetic function](tests/exports). Point `--file-root` at your folder for a real comparison.
+
+```sh
+cerune project plan luve-exports --manifest Cerune.toml --route vm
+cerune project run luve-exports --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 c197cc0878694bc16d6260d5376365e0c0826856e2a3c92b3d75bad0c75f83c0 --file-root tests/exports < tests/exports.jsonl
+```
+
+Read `cerune://evidence/exports` from the MCP client. Reading and searching access the same one-line summary.
+
+| Result | What to check |
+| --- | --- |
+| `Matched` | Count of public names with matching parameter types and order, return types, function IDs and declaration locations. Call each library to check its runtime behavior. |
+| `Different` | For example, `parameter native-index=0` points to the parameters of the first function in the Native list. |
+| `Rejected` | For `wat expected-value byte=20`, inspect byte 20 of the WAT document. Indices and offsets start at zero. |
+
+Names, source and raw file contents stay local. This application has read access only to the two reports. Restart Luve to load updated input. When upgrading existing clients, review the added [permissions](Cerune.permissions.toml) and use the new digest shown by `project plan` for each application.
 
 ## Read saved results
 
@@ -181,7 +203,7 @@ Supply two lowercase SHA-256 values from trusted builds. Set `compiler` to the o
 
 ```sh
 cerune project plan luve-evidence --manifest Cerune.toml --route vm
-cerune project run luve-evidence --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 6e24de035460d705989b6559a1744067d204fe027184c8db2e03993b463cd448 --file-root target/reports -- "$compiler" "$elf"
+cerune project run luve-evidence --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 c197cc0878694bc16d6260d5376365e0c0826856e2a3c92b3d75bad0c75f83c0 --file-root target/reports -- "$compiler" "$elf"
 ```
 
 A mismatch gives “Record rejected” for that resource. Search covers the two summaries. Raw records and hashes stay local. To repeat a check, run Paletta or the LiseOS boot test and restart Luve with the new results.
