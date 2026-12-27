@@ -99,11 +99,20 @@ When a reply includes `next`, pass that value as `after` in your next call. For 
 {"query":"test","uri":"cerune://docs/design/project-core.en.md","after":{"uri":"cerune://docs/design/project-core.en.md","line":120}}
 ```
 
-Keep the query and filters unchanged. Use an existing line number from 1 to 1,048,576 for `after.line`. [Paletta’s JSON conversion](https://github.com/Cerune-Lang/Paletta/blob/072cfd822d2470ea866c3c5665e0d152781c3e5e/docs/json.en.md) accepts the integer `1`. Passing `1.0`, `1e0` or `"1"` results in an invalid argument error. Search resumes on the following line and can continue into subsequent guides when searching all resources. The final page contains only `hits`. Positions refer to the guides loaded at startup. After updating the guides and restarting Luve, start a fresh search.
+Keep the query and filters unchanged. Use an existing line number from 1 to 1,048,576 for `after.line`. [Paletta’s JSON conversion](https://github.com/Cerune-Lang/Paletta/blob/1bc84d8dd35bbf33d0c9231abeb7b914144964ac/docs/json.en.md) accepts the integer `1`. Passing `1.0`, `1e0` or `"1"` results in an invalid argument error. Search resumes on the following line and can continue into subsequent guides when searching all resources. The final page contains only `hits`. Positions refer to the guides loaded at startup. After updating the guides and restarting Luve, start a fresh search.
 
 ### Save the server and check that it starts (development build)
 
-The `project run` example above works with the v0.12.0 release. Luve itself exceeds 2 MiB of JSON in both IR and VM form. Use a [Cerune development build with IR 49 and VM 43](https://github.com/Cerune-Lang/Cerune/pull/670) to save and load the server. Set `CERUNE_DEV` to the absolute path of that executable. With all ten manuals in place, run this script from the Luve root.
+The `project run` example above works with the v0.12.0 release. To save and replay a server, use a [development build that supports multi-file images](https://github.com/Cerune-Lang/Cerune/blob/master/docs/design/owned-routes.en.md#save-a-multi-file-application). Set `CERUNE_DEV` to the absolute path of that executable. With all ten manuals in place, run this script from the Luve root.
+
+| Application | Observed IR / VM formats | Why the compiler selected them |
+| --- | --- | --- |
+| `luve` | 49 / 43 | Each JSON image exceeds 2 MiB. |
+| `luve-check` | 50 / 44 | The highest VM instruction origin is NodeId 65,564, above the previous limit of 65,535. |
+| `luve-evidence` | 50 / 44 | The application has 2,055 functions including generated helpers. |
+| `luve-exports` | 47 / 41 | User and dependency sources total 72,432 bytes, above 64 KiB, excluding bundled standard modules. |
+
+These observations come from Windows x86-64. Library and compiler updates can change the selected formats. Use the same compiler for saving and replay.
 
 ```sh
 set -eu
@@ -171,7 +180,7 @@ Expect `ir ok` followed by `vm ok`. Only the initial session invokes Paletta. Bo
 
 ## Compare Native and WAT exports
 
-At startup `luve-exports` uses [Paletta](https://github.com/Cerune-Lang/Paletta/blob/072cfd822d2470ea866c3c5665e0d152781c3e5e/docs/exports.en.md) to compare declarations. Place the two `exports.json` reports generated from the same sources in a dedicated folder as `native.json` and `wat.json`. Each file may contain up to 32,768 bytes.
+At startup `luve-exports` uses [Paletta](https://github.com/Cerune-Lang/Paletta/blob/1bc84d8dd35bbf33d0c9231abeb7b914144964ac/docs/exports.en.md) to compare declarations. Place the two `exports.json` reports generated from the same sources in a dedicated folder as `native.json` and `wat.json`. Each file may contain up to 32,768 bytes.
 
 This shell example uses [one synthetic function](tests/exports). Point `--file-root` at your folder for a real comparison.
 
