@@ -105,14 +105,30 @@ jobs:
             }
             # Reuse the HIR transcript. Checking a shortened or extended copy
             # needs no additional compiler subprocesses from Paletta.
+            # Change one field of the last route, keeping the top-level verdict.
+            $badStop = $expected.Clone()
+            $badStop[7] = $badStop[7].Replace('"node":5,"start":64,"end":69}}]', '"node":8,"start":64,"end":69}}]')
+            $badText = $expected.Clone()
+            $badText[7] = $badText[7].Replace('\"node\":5,\"start\":64,\"end\":69}}]', '\"node\":8,\"start\":64,\"end\":69}}]')
+            $badBoth = $expected.Clone()
+            $badBoth[7] = $badBoth[7].Replace('division-by-zero', 'invalid-stop')
+            $badArray = $expected.Clone()
+            $badArray[11] = $badArray[11].Replace('"end":102}}]', '"end":103}}]')
+            $badMatrix = $expected.Clone()
+            $badMatrix[14] = $badMatrix[14].Replace('"route":"saved-vm","stdout_bytes":24', '"route":"saved-vm","stdout_bytes":25')
             foreach ($case in @(
               @{ lines = $expected; want = 'ok' }
+              @{ lines = $badStop; want = 'stop' }
+              @{ lines = $badText; want = 'stop' }
+              @{ lines = $badBoth; want = 'stop' }
+              @{ lines = $badArray; want = 'array' }
+              @{ lines = $badMatrix; want = 'matrix' }
               @{ lines = $expected[0..16]; want = '17' }
               @{ lines = $expected + $expected[-1]; want = 'extra response' }
             )) {
               $status = @($case.lines | & $ce project run check-replies @common --route $route)
               if ($LASTEXITCODE -or $status.Count -ne 1 -or $status[0] -cne $case.want) {
-                throw "$route failed to check $($case.lines.Count) replies"
+                throw "$route expected $($case.want) for $($case.lines.Count) replies"
               }
             }
           }

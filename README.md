@@ -26,7 +26,7 @@ cerune project plan luve --manifest Cerune.toml --route vm
 
 取得済みなら `git submodule update --init` を実行します。[Cerune.toml](Cerune.toml) で [Paletta](https://github.com/Cerune-Lang/Paletta) を登録し、`pkg:paletta::json` や `pkg:paletta::exports` など5つのライブラリを参照します。[Cerune.lock](Cerune.lock) で読み込むマニフェストとソースを固定します。参照先は `cerune project graph luve --manifest Cerune.toml --allow-read .` で確認できます。
 
-[CI](.github/workflows/check.yml) は同じ版のガイド10件を読み、同梱した Paletta の作例を使って、18件の応答を HIR・MIR・SSA・VM で照合します。
+[CI](.github/workflows/check.yml) は同じ版のガイド10件を読み、同梱した Paletta の作例を使って、18件の応答を HIR・MIR・SSA・VM で照合します。[応答の試験](tests/replies.ceru)は、各経路の出力バイト数、終了値、停止理由、式番号、ソース位置を確認します。全体が合格と表示されていても、1経路の記録だけが期待と異なれば作例名を返します。
 
 ## 資料を読み、検索する
 
