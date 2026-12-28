@@ -150,6 +150,8 @@ jobs:
           $inputs = @(
             @{ doc=$wat; status='Matched'; detail='count=1' }
             @{ doc=$wat.Replace('"function":1','"function":0'); status='Different'; detail='function native-index=0' }
+            @{ doc=$wat.Replace('f32','f64'); status='Different'; detail='parameter native-index=0' }
+            @{ doc=$wat.Replace('"result":{"cerune":"f32"','"result":{"cerune":"f64"'); status='Rejected'; detail='wat result index=0' }
             @{ doc='{"UnpublishedProbe":]'; status='Rejected'; detail='wat expected-value byte=20' }
           )
           foreach ($sample in $inputs) {
