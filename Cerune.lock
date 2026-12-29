@@ -7,7 +7,7 @@
     "vendor/Paletta": {
       "name": "paletta",
       "version": null,
-      "manifest_sha256": "0b403076dc29c105be22b10e456bb2d7e5df1bde0e51bf7df72b157ea4567c40",
+      "manifest_sha256": "7681c4ce3b0516f767b773399dc564594c35f2363347dad5740c78de99fa7020",
       "dependencies": {},
       "libraries": {
         "cisa": "vendor/Paletta/lib/cisa.ceru",
@@ -27,7 +27,7 @@
     "vendor/Paletta/lib/exports.ceru": "d4a82d231b2ee666af22a2e46ddf553cd4595411312518d14ce13d04022ccb35",
     "vendor/Paletta/lib/json.ceru": "400daeef6da40082092c3cb286f6b046581e899c5ad4ed57818e1321e8ac4f50",
     "vendor/Paletta/lib/plan.ceru": "33a4047bcf5a95f5bcc92af0dd19239e75d747f567af2e3e8815f48e7fb7221a",
-    "vendor/Paletta/lib/verify.ceru": "9f591671244c3ae8b7450555d24dfe03c48679148bae9902d93992721527cc15"
+    "vendor/Paletta/lib/verify.ceru": "acb39366cc4af82ed4f095df5379eb6b0c77264d35f9a6026bf9780118d8982d"
   },
   "imports": {
     "vendor/Paletta/lib/constant_evaluations.ceru": {

@@ -170,6 +170,42 @@ stdout = '''
 {"jsonrpc":"2.0","id":9,"error":{"code":-32602,"message":"Invalid case name"}}
 '''
 
+[tests.paletta-expectation]
+target = "session-test"
+routes = ["hir", "mir", "ssa", "vm"]
+args = ["--sample-plan"]
+stdin = '''
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"suite","version":"1"}}}
+{"jsonrpc":"2.0","method":"notifications/initialized"}
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"paletta_cases","arguments":{"name":"receipt","expectation":true}}}
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"paletta_cases","arguments":{"expectation":true,"name":"numeric"}}}
+{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"paletta_cases","arguments":{"name":"numeric","expectation":false}}}
+{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"paletta_cases","arguments":{"name":"missing","expectation":true}}}
+{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"paletta_cases","arguments":{"expectation":true}}}
+{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"paletta_cases","arguments":{"expectation":false}}}
+{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"paletta_cases","arguments":{"name":"receipt","expectation":"true"}}}
+{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"paletta_cases","arguments":{"name":"receipt","expectation":null}}}
+{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"paletta_cases","arguments":{"name":"receipt","expectation":true,"source":true}}}
+{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"paletta_verify","arguments":{"name":"receipt","expectation":true}}}
+{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"paletta_cases","arguments":{"name":"../numeric","expectation":true}}}
+'''
+[tests.paletta-expectation.expect]
+termination = "normal"
+stdout = '''
+{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-11-25","capabilities":{"resources":{},"tools":{}},"serverInfo":{"name":"Luve","version":"0.2.0"}}}
+{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\"name\":\"receipt\",\"images\":true,\"image_bytes\":600000,\"expectation\":{\"stdout_bytes\":7,\"stop\":null}}"}],"structuredContent":{"name":"receipt","images":true,"image_bytes":600000,"expectation":{"stdout_bytes":7,"stop":null}},"isError":false}}
+{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{\"name\":\"numeric\",\"images\":false,\"image_bytes\":null,\"expectation\":{\"stdout_bytes\":4,\"stop\":{\"code\":\"division-by-zero\",\"start\":20,\"end\":26}}}"}],"structuredContent":{"name":"numeric","images":false,"image_bytes":null,"expectation":{"stdout_bytes":4,"stop":{"code":"division-by-zero","start":20,"end":26}}},"isError":false}}
+{"jsonrpc":"2.0","id":4,"result":{"content":[{"type":"text","text":"{\"name\":\"numeric\",\"images\":false,\"image_bytes\":null}"}],"structuredContent":{"name":"numeric","images":false,"image_bytes":null},"isError":false}}
+{"jsonrpc":"2.0","id":5,"result":{"content":[{"type":"text","text":"{\"error\":\"unknown-case\"}"}],"structuredContent":{"error":"unknown-case"},"isError":true}}
+{"jsonrpc":"2.0","id":6,"error":{"code":-32602,"message":"Expected a string for name"}}
+{"jsonrpc":"2.0","id":7,"error":{"code":-32602,"message":"Expected a string for name"}}
+{"jsonrpc":"2.0","id":8,"error":{"code":-32602,"message":"Unknown tool or invalid arguments"}}
+{"jsonrpc":"2.0","id":9,"error":{"code":-32602,"message":"Unknown tool or invalid arguments"}}
+{"jsonrpc":"2.0","id":10,"error":{"code":-32602,"message":"Unknown tool or invalid arguments"}}
+{"jsonrpc":"2.0","id":11,"error":{"code":-32602,"message":"Unknown tool or invalid arguments"}}
+{"jsonrpc":"2.0","id":12,"error":{"code":-32602,"message":"Invalid case name"}}
+'''
+
 [tests.malformed]
 target = "session-test"
 routes = ["hir", "mir", "ssa", "vm"]

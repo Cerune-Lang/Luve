@@ -7,7 +7,7 @@ Cerune で書いたローカルの [MCP サーバー](https://modelcontextprotoc
 | アプリ | 使えるツール | 許可する操作 |
 | --- | --- | --- |
 | `luve` | `cerune_search` | 日英の資料10件を読む |
-| `luve-check` | `cerune_search`, `paletta_cases`, `paletta_verify` | 資料と検証計画を読み、実行前に作例の設定を確認し、登録したコンパイラで試す |
+| `luve-check` | `cerune_search`, `paletta_cases`, `paletta_verify` | 資料と検証計画を読み、実行前に[作例の設定と合格条件](#実行前に合格条件を確認する)を確認し、登録したコンパイラで試す |
 | `luve-evidence` | `cerune_search` | 検証記録2件の要約を読む |
 | `luve-exports` | `cerune_search` | [Native と WAT の公開関数を比較](#native-と-wat-の公開関数を比べる)し、結果の要約を読む |
 | `luve-constants` | `cerune_search` | [IR と VM で定数の評価に使った命令数を比べる](#定数の評価命令数を比べる) |
@@ -82,6 +82,7 @@ foreach ($name in 'language','cli','architecture','project-core','observation-bu
 | 一覧にない URI を文字列で指定 | `-32002`（`Resource not found`）。起動中のサーバーで資料の一覧を確認します。 |
 | `paletta_verify` で `arguments.name` を省略、または `paletta_cases` か `paletta_verify` の `name` に `null`、数値、空文字列を指定 | `-32602`。`{"name":"sum"}` のように作例名を文字列で送ります。 |
 | `paletta_cases` の `name` に `../sum` のようなパスを指定 | `-32602`。名前は 1〜48 文字で、英小文字で始め、英小文字・数字・`_`・`-` を使います。 |
+| `paletta_cases` に `{"expectation":true}` や `{"name":"stop","expectation":"true"}` を渡す、または `paletta_cases`・`paletta_verify` に未定義のキーを追加 | `-32602`。`paletta_cases` の `expectation` には作例名と組み合わせて真偽値を指定します。`paletta_verify` は `name` だけを受け付けます。 |
 | 書式に合う作例名が計画にない場合 | `structuredContent.error` が `unknown-case` になります。`paletta_cases` から名前を選びます。 |
 
 `ping` で `id` を省略すると、Luve は通知として扱い、次の入力に進みます。`"id":""` には同じ空文字列の ID と `result` の `{}` を返し、`"id":null` には `-32600`（Invalid Request）を返します。
@@ -152,9 +153,21 @@ cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm -
 - `invalid-plan` なら、計画の書式を確認し、ソースの SHA-256 を計画の登録値と照合します。
 - `compiler-digest-failed`、`plan-digest-failed`、`source-digest-failed` は、それぞれコンパイラ、計画、ソースの SHA-256 を取得できなかったことを示します。
 
-起動に成功すると、`paletta_cases` は読み込んだ計画だけを使い、コンパイラを呼び出さずに設定を返します。応答にはソース本文や期待出力を含めません。
+### 実行前に合格条件を確認する
 
-`paletta_cases` に `{}` を渡すと、`cases` に全作例名、`image_cases` に保存した IR と VM も照合する作例名が返ります。`{"name":"sum"}` のように指定すると、その作例の名前、保存の有無、保存データの上限を確認できます。実行するときは `paletta_verify` に次のように名前を渡します。
+起動後の `paletta_cases` は、読み込んだ計画だけを使って応答します。`{}` を渡すと、`cases` に全作例名、`image_cases` に保存した IR と VM も照合する作例名が返ります。`{"name":"stop"}` なら、作例名、保存の有無、保存データの上限が分かります。
+
+`{"name":"stop","expectation":true}` を渡すと、`structuredContent` に合格条件が加わります。ソースと期待出力の本文は手元に残ります。
+
+```json
+{"name":"stop","images":false,"image_bytes":null,"expectation":{"stdout_bytes":4,"stop":{"code":"division-by-zero","start":64,"end":69}}}
+```
+
+`stdout_bytes` は改行を含む標準出力の UTF-8 バイト数です。この例では、4 バイトの出力の後にゼロ除算で停止する予定です。ソースの先頭を 0 とすると、対象の式は UTF-8 のバイト位置 64〜68 にあります。`end` の 69 は式の直後です。
+
+`{"name":"sum","expectation":true}` なら `expectation` は `{"stdout_bytes":3,"stop":null}` で、3 バイトを出力して正常終了することを期待します。
+
+`expectation` を省くか `false` にすると作例の設定だけが返ります。実行するときは `paletta_verify` に `name` だけを渡します。Paletta は出力の本文も計画と照合します。
 
 | 引数 | 確認する内容 |
 | --- | --- |
@@ -163,7 +176,19 @@ cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm -
 | `{"name":"array"}` | 6経路で `["青空"]` と改行を出力して `a[1]` で停止 |
 | `{"name":"matrix"}` | 座席表の2列目を変更し、コピーに元の値が残ることを6経路で確認。応答には各経路の出力バイト数（24）と判定を記録 |
 
-`structuredContent.passed` で合否、`routes` で出力バイト数や停止位置を確認できます。`paletta_verify` の経路に `status` が `timeout` と記録されるのは、検証中に子プロセスが制限時間に達したときです。保存データとプログラムの出力本文はコンパイラと Paletta の間で扱います。
+`structuredContent.passed` で合否、`routes` で経路ごとの出力バイト数と停止位置を確認できます。保存データと出力本文はコンパイラと Paletta の間で扱います。
+
+### 時間切れの経路を調べる
+
+`status` が `timeout` の行では、[`progress`](https://github.com/Cerune-Lang/Paletta/blob/main/README.md#時間切れが起きた箇所を読む) の `started` で子プロセスの起動状況、`phase` で時間切れになった工程を確認します。たとえば `wait` は終了待ちです。`stage` が `build` なら、保存用の IR または VM を生成中に制限時間を迎えたことを示します。先に完了した経路の結果も残ります。
+
+| `progress` の項目 | 読み方 |
+| --- | --- |
+| `stdin_requested` と `stdin_accepted` | 入力として渡す予定のバイト数と、パイプが受け付けたバイト数です。 |
+| `stdout_read` と `stderr_read` | 標準出力と標準エラーから読んだバイト数です。`progress_known` が `false` なら、入力の受理数と出力の読取り数は確認済みの下限です。 |
+| `cleanup` と `cleanup_reported` | 後処理の期限を考慮した判定と、実行環境から届いた報告です。 |
+
+時間切れの応答は `passed` が `false`、`agreement` が `null` です。再試験するときは `paletta_verify` をもう一度呼びます。
 
 実行先・引数・ファイルの指定は起動側が管理します。クライアントへ渡せる資料と計画を選んでください。要求は1行64 KiB（LF を含む）までで、到着順に処理します。実行中の同期検証は取消通知で中断できず、同梱設定では子プロセスごとに5秒で打ち切ります。
 
@@ -179,7 +204,7 @@ cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm -
 - `numeric` は配布版 Cerune v0.12.0 と上の `vendor/Paletta/target/process.json` で試せます。4 経路で実行するため、保存データの上限は `null` です。
 - `receipt` は [Paletta の手順](https://github.com/Cerune-Lang/Paletta/blob/32393af533336fe5419eaf17e7447ca4d2f87093/README.md#保存する-ir-と-vm-の上限を選ぶ)に従い、開発版を登録するときに `configure` の末尾に `--image-bytes 600000` を付けます。Luve で `--process-config vendor/Paletta/target/receipt/process.json` を指定します。保存する IR と VM の上限はそれぞれ 600000 バイトです。
 
-実行するには、同じ引数を `paletta_verify` に渡します。作例を切り替えるときは、対応するフォルダと設定で `luve-check` を起動し直します。
+`paletta_cases` に `{"name":"receipt","expectation":true}` を渡すと、合格条件として標準出力 75 バイトと正常終了を確認できます。実行するときは `paletta_verify` に `{"name":"receipt"}` を渡します。作例を切り替えるときは、対応するフォルダと設定で `luve-check` を起動し直します。
 
 ### 検査プログラムを保存して同じ応答を試す
 
