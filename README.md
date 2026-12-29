@@ -7,7 +7,7 @@ Cerune で書いたローカルの [MCP サーバー](https://modelcontextprotoc
 | アプリ | 使えるツール | 許可する操作 |
 | --- | --- | --- |
 | `luve` | `cerune_search` | 日英の資料10件を読む |
-| `luve-check` | `cerune_search`,  `paletta_cases`, `paletta_verify` | 資料と検証計画を読み、登録したコンパイラで作例を試す |
+| `luve-check` | `cerune_search`, `paletta_cases`, `paletta_verify` | 資料と検証計画を読み、実行前に作例の設定を確認し、登録したコンパイラで試す |
 | `luve-evidence` | `cerune_search` | 検証記録2件の要約を読む |
 | `luve-exports` | `cerune_search` | [Native と WAT の公開関数を比較](#native-と-wat-の公開関数を比べる)し、結果の要約を読む |
 | `luve-constants` | `cerune_search` | [IR と VM で定数の評価に使った命令数を比べる](#定数の評価命令数を比べる) |
@@ -62,7 +62,7 @@ foreach ($name in 'language','cli','architecture','project-core','observation-bu
         "--manifest", "/path/to/Luve/Cerune.toml",
         "--allow-read", "/path/to/Luve",
         "--route", "vm",
-        "--permissions-sha256", "37be54ad1b487e5a761178a22d747d1786a5a2b3c616b1f53e8f0180df11f44e",
+        "--permissions-sha256", "d6504659616448053231fc0a50468dd2a7fc1a88b74d73ec06b1372017892ada",
         "--file-root", "/path/to/Luve/target/desk"
       ]
     }
@@ -80,8 +80,9 @@ foreach ($name in 'language','cli','architecture','project-core','observation-bu
 | --- | --- |
 | `resources/read` の `params.uri` を省略、または `null`、数値、空文字列を指定 | `-32602`。`resources/list` から URI を選んで文字列で送ります。 |
 | 一覧にない URI を文字列で指定 | `-32002`（`Resource not found`）。起動中のサーバーで資料の一覧を確認します。 |
-| `paletta_verify` の `arguments.name` を省略、または `null`、数値、空文字列を指定 | `-32602`。`{"name":"sum"}` のように作例名を文字列で送ります。 |
-| 計画にない作例名を文字列で指定 | `structuredContent.error` が `unknown-case` になります。`paletta_cases` から名前を選びます。 |
+| `paletta_verify` で `arguments.name` を省略、または `paletta_cases` か `paletta_verify` の `name` に `null`、数値、空文字列を指定 | `-32602`。`{"name":"sum"}` のように作例名を文字列で送ります。 |
+| `paletta_cases` の `name` に `../sum` のようなパスを指定 | `-32602`。名前は 1〜48 文字で、英小文字で始め、英小文字・数字・`_`・`-` を使います。 |
+| 書式に合う作例名が計画にない場合 | `structuredContent.error` が `unknown-case` になります。`paletta_cases` から名前を選びます。 |
 
 `ping` で `id` を省略すると、Luve は通知として扱い、次の入力に進みます。`"id":""` には同じ空文字列の ID と `result` の `{}` を返し、`"id":null` には `-32600`（Invalid Request）を返します。
 
@@ -128,7 +129,7 @@ for route in ir vm; do
   reply=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"ping"}' |
     "$CERUNE_DEV" run-image "$route" "$dir/$route.json" --allow-stdin \
       --manifest Cerune.toml --target luve \
-      --permissions-sha256 37be54ad1b487e5a761178a22d747d1786a5a2b3c616b1f53e8f0180df11f44e \
+      --permissions-sha256 d6504659616448053231fc0a50468dd2a7fc1a88b74d73ec06b1372017892ada \
       --file-root target/desk)
   printf '%s %s\n' "$route" "$reply"
   test "$reply" = '{"jsonrpc":"2.0","id":1,"result":{}}'
@@ -139,14 +140,21 @@ done
 
 ## 登録した作例を試す
 
-`vendor/Paletta` で [Paletta の準備](vendor/Paletta/README.md) を行い、子プロセスの設定を作ります。`vendor/Paletta/examples` の `plan.json`、`sum.ceru`、`stop.ceru`、`array.ceru`、`matrix.ceru` を Luve の `target/desk` にコピーします。Luve に戻り、計画を確認して次の起動コマンドをクライアントに指定します。
+`vendor/Paletta` で [Paletta の準備](https://github.com/Cerune-Lang/Paletta/blob/32393af533336fe5419eaf17e7447ca4d2f87093/README.md#プロジェクトを確認する) を行い、子プロセスの設定を作ります。`vendor/Paletta/examples` の `plan.json`、`sum.ceru`、`stop.ceru`、`array.ceru`、`matrix.ceru` を Luve の `target/desk` にコピーします。Luve に戻り、計画を確認して次の起動コマンドをクライアントに指定します。
 
 ```sh
 cerune project plan luve-check --manifest Cerune.toml --route vm
-cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 37be54ad1b487e5a761178a22d747d1786a5a2b3c616b1f53e8f0180df11f44e --file-root target/desk --process-config vendor/Paletta/target/process.json -- plan.json
+cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 d6504659616448053231fc0a50468dd2a7fc1a88b74d73ec06b1372017892ada --file-root target/desk --process-config vendor/Paletta/target/process.json -- plan.json
 ```
 
-`paletta_cases` は `cases` に全作例、`image_cases` に保存した IR と VM 命令も照合する作例を返します。`paletta_verify` に渡すのは名前だけです。
+起動時に計画の検査に失敗すると、`luve-check` は最初の有効な `initialize` に `error.code` が `-32603` の応答を返し、その場で終了します。`error.message` に入るのは理由を示す名前だけです。
+
+- `invalid-plan` なら、計画の書式を確認し、ソースの SHA-256 を計画の登録値と照合します。
+- `compiler-digest-failed`、`plan-digest-failed`、`source-digest-failed` は、それぞれコンパイラ、計画、ソースの SHA-256 を取得できなかったことを示します。
+
+起動に成功すると、`paletta_cases` は読み込んだ計画だけを使い、コンパイラを呼び出さずに設定を返します。応答にはソース本文や期待出力を含めません。
+
+`paletta_cases` に `{}` を渡すと、`cases` に全作例名、`image_cases` に保存した IR と VM も照合する作例名が返ります。`{"name":"sum"}` のように指定すると、その作例の名前、保存の有無、保存データの上限を確認できます。実行するときは `paletta_verify` に次のように名前を渡します。
 
 | 引数 | 確認する内容 |
 | --- | --- |
@@ -155,9 +163,23 @@ cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm -
 | `{"name":"array"}` | 6経路で `["青空"]` と改行を出力して `a[1]` で停止 |
 | `{"name":"matrix"}` | 座席表の2列目を変更し、コピーに元の値が残ることを6経路で確認。応答には各経路の出力バイト数（24）と判定を記録 |
 
-`structuredContent.passed` で合否、`routes` で出力バイト数や停止位置を確認できます。保存データとプログラムの出力本文はコンパイラと Paletta の間で扱います。
+`structuredContent.passed` で合否、`routes` で出力バイト数や停止位置を確認できます。`paletta_verify` の経路に `status` が `timeout` と記録されるのは、検証中に子プロセスが制限時間に達したときです。保存データとプログラムの出力本文はコンパイラと Paletta の間で扱います。
 
 実行先・引数・ファイルの指定は起動側が管理します。クライアントへ渡せる資料と計画を選んでください。要求は1行64 KiB（LF を含む）までで、到着順に処理します。実行中の同期検証は取消通知で中断できず、同梱設定では子プロセスごとに5秒で打ち切ります。
+
+### 実行前に受信例の設定を確認する
+
+`vendor/Paletta/examples` から下表の作例を 1 つ選びます。Luve に作例専用のフォルダを作り、`target/desk` の資料 10 件と、選んだ作例の `plan.json`、`program.ceru` を入れます。たとえば `receipt` 用に `target/receipt` を作った場合は、上の起動コマンドで `--file-root target/receipt` を指定します。
+
+| 作例 | `paletta_cases` の引数 | `structuredContent` |
+| --- | --- | --- |
+| [残りのバイト数](https://github.com/Cerune-Lang/Paletta/tree/32393af533336fe5419eaf17e7447ca4d2f87093/examples/numeric) | `{"name":"numeric"}` | `{"name":"numeric","images":false,"image_bytes":null}` |
+| [受信記録](https://github.com/Cerune-Lang/Paletta/tree/32393af533336fe5419eaf17e7447ca4d2f87093/examples/receipt) | `{"name":"receipt"}` | `{"name":"receipt","images":true,"image_bytes":600000}` |
+
+- `numeric` は配布版 Cerune v0.12.0 と上の `vendor/Paletta/target/process.json` で試せます。4 経路で実行するため、保存データの上限は `null` です。
+- `receipt` は [Paletta の手順](https://github.com/Cerune-Lang/Paletta/blob/32393af533336fe5419eaf17e7447ca4d2f87093/README.md#保存する-ir-と-vm-の上限を選ぶ)に従い、開発版を登録するときに `configure` の末尾に `--image-bytes 600000` を付けます。Luve で `--process-config vendor/Paletta/target/receipt/process.json` を指定します。保存する IR と VM の上限はそれぞれ 600000 バイトです。
+
+実行するには、同じ引数を `paletta_verify` に渡します。作例を切り替えるときは、対応するフォルダと設定で `luve-check` を起動し直します。
 
 ### 検査プログラムを保存して同じ応答を試す
 
@@ -169,7 +191,7 @@ cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm -
 set -eu
 dir=$(mktemp -d target/replies.XXXXXXXX)
 cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm \
-  --permissions-sha256 37be54ad1b487e5a761178a22d747d1786a5a2b3c616b1f53e8f0180df11f44e \
+  --permissions-sha256 d6504659616448053231fc0a50468dd2a7fc1a88b74d73ec06b1372017892ada \
   --file-root target/desk --process-config vendor/Paletta/target/process.json -- plan.json \
   < tests/requests.jsonl > "$dir/replies.jsonl"
 for route in ir vm; do
@@ -191,7 +213,7 @@ done
 
 ```sh
 cerune project plan luve-exports --manifest Cerune.toml --route vm
-cerune project run luve-exports --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 37be54ad1b487e5a761178a22d747d1786a5a2b3c616b1f53e8f0180df11f44e --file-root tests/exports < tests/exports.jsonl
+cerune project run luve-exports --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 d6504659616448053231fc0a50468dd2a7fc1a88b74d73ec06b1372017892ada --file-root tests/exports < tests/exports.jsonl
 ```
 
 MCP クライアントからは `cerune://evidence/exports` を読みます。読取りと検索で参照できる内容は同じ要約1件です。
@@ -210,7 +232,7 @@ MCP クライアントからは `cerune://evidence/exports` を読みます。�
 
 ```sh
 cerune project plan luve-constants --manifest Cerune.toml --route vm
-cerune project run luve-constants --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 37be54ad1b487e5a761178a22d747d1786a5a2b3c616b1f53e8f0180df11f44e --file-root tests/constants < tests/constants.jsonl
+cerune project run luve-constants --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 d6504659616448053231fc0a50468dd2a7fc1a88b74d73ec06b1372017892ada --file-root tests/constants < tests/constants.jsonl
 ```
 
 MCP の `resources/read` で `cerune://evidence/constants` を読むと、`IR / VM | Matched / 一致 | count=2 steps=48` が返ります。定数 ID `2` の39命令と ID `5` の9命令が両方で一致しています。`cerune_search` の検索対象もこの1行です。
@@ -265,14 +287,14 @@ MCP で読めるのは比較結果の1行だけです。`cerune_search` で `byt
 
 | ファイル | MCP で開く URI | 確認する内容 |
 | --- | --- | --- |
-| [Paletta で作った](vendor/Paletta/README.md) `program.record.json` | `cerune://evidence/cisa` | Cisa の17命令の ROM が 4 経路で 20、10、12 を出力して終了 |
+| [Paletta で作った](https://github.com/Cerune-Lang/Paletta/blob/32393af533336fe5419eaf17e7447ca4d2f87093/README.md#以前の単一ファイル版の実行記録を確認する) `program.record.json` | `cerune://evidence/cisa` | Cisa の17命令の ROM が 4 経路で 20、10、12 を出力して終了 |
 | [LiseOS の CI](https://github.com/Cerune-Lang/LiseOS/actions/workflows/bootstrap.yml) の `liseos-entry` に入った `liseos.entry.json` | `cerune://evidence/liseos` | QEMU が指定した ELF の `main` に到達 |
 
 信頼できるビルドから2つの SHA-256 を用意します。`compiler` は Cisa の検証に使った `cerune digest --compiler` の値、`elf` は起動した `liseos.elf` の値です。いずれも英小文字で指定します。CI の記録を使うときは実行元と対象コミットも確認してください。
 
 ```sh
 cerune project plan luve-evidence --manifest Cerune.toml --route vm
-cerune project run luve-evidence --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 37be54ad1b487e5a761178a22d747d1786a5a2b3c616b1f53e8f0180df11f44e --file-root target/reports -- "$compiler" "$elf"
+cerune project run luve-evidence --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 d6504659616448053231fc0a50468dd2a7fc1a88b74d73ec06b1372017892ada --file-root target/reports -- "$compiler" "$elf"
 ```
 
 一致しない項目には「記録不一致」と表示します。検索対象はこの2件の要約です。元の本文とハッシュは手元に残ります。再検証は Paletta や LiseOS 側で行い、起動し直して新しい結果を読みます。

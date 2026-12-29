@@ -7,7 +7,7 @@ Luve is a local [MCP server](https://modelcontextprotocol.io/specification/2025-
 | Application | Client tools | Access |
 | --- | --- | --- |
 | `luve` | `cerune_search` | Read ten Japanese and English manuals |
-| `luve-check` | `cerune_search`, `paletta_cases`, `paletta_verify` | Also read the reviewed plan and run the registered compiler |
+| `luve-check` | `cerune_search`, `paletta_cases`, `paletta_verify` | Read the guides and plan, inspect case settings and run the registered compiler |
 | `luve-evidence` | `cerune_search` | Read summaries of two saved checks |
 | `luve-exports` | `cerune_search` | Read the [Native and WAT declaration comparison](#compare-native-and-wat-exports) |
 | `luve-constants` | `cerune_search` | [Compare IR and VM constant evaluation counts](#compare-constant-evaluation-counts) |
@@ -62,7 +62,7 @@ Review [the requested permissions](Cerune.permissions.toml) and check the SHA-25
         "--manifest", "/path/to/Luve/Cerune.toml",
         "--allow-read", "/path/to/Luve",
         "--route", "vm",
-        "--permissions-sha256", "37be54ad1b487e5a761178a22d747d1786a5a2b3c616b1f53e8f0180df11f44e",
+        "--permissions-sha256", "d6504659616448053231fc0a50468dd2a7fc1a88b74d73ec06b1372017892ada",
         "--file-root", "/path/to/Luve/target/desk"
       ]
     }
@@ -80,8 +80,9 @@ After receiving the `initialize` reply, send `{"jsonrpc":"2.0","method":"notific
 | --- | --- |
 | Missing `params.uri` in `resources/read`, or a null, number or empty string | `-32602`. Send a URI from `resources/list` as a string. |
 | A URI string outside the list | `-32002` (`Resource not found`). Check the resources on the running server. |
-| Missing `arguments.name` in `paletta_verify`, or a null, number or empty string | `-32602`. Send a case name as a string, for example `{"name":"sum"}`. |
-| A case name outside the plan | `structuredContent.error` is `unknown-case`. Pick a name from `paletta_cases`. |
+| Missing `arguments.name` in `paletta_verify`, or a null, number or empty string for `name` in `paletta_cases` or `paletta_verify` | `-32602`. Send a case name as a string, for example `{"name":"sum"}`. |
+| A path such as `../sum` in `paletta_cases` | `-32602`. Use 1–48 characters. Begin with a lowercase ASCII letter and use lowercase ASCII letters, digits, `_` or `-`. |
+| A valid case name outside the plan | `structuredContent.error` is `unknown-case`. Pick a name from `paletta_cases`. |
 
 A `ping` with no `id` is a notification. Luve reads the next line without replying. With `"id":""`, Luve returns the same empty string as the ID and `{}` as the result. With `"id":null`, it returns `-32600` (Invalid Request).
 
@@ -128,7 +129,7 @@ for route in ir vm; do
   reply=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"ping"}' |
     "$CERUNE_DEV" run-image "$route" "$dir/$route.json" --allow-stdin \
       --manifest Cerune.toml --target luve \
-      --permissions-sha256 37be54ad1b487e5a761178a22d747d1786a5a2b3c616b1f53e8f0180df11f44e \
+      --permissions-sha256 d6504659616448053231fc0a50468dd2a7fc1a88b74d73ec06b1372017892ada \
       --file-root target/desk)
   printf '%s %s\n' "$route" "$reply"
   test "$reply" = '{"jsonrpc":"2.0","id":1,"result":{}}'
@@ -139,14 +140,21 @@ The `ir` and `vm` lines should show the same `ping` reply. Each image includes t
 
 ## Run reviewed examples
 
-Run [Paletta setup](vendor/Paletta/README.en.md) in `vendor/Paletta` to create its process configuration. Copy `plan.json`, `sum.ceru`, `stop.ceru`, `array.ceru` and `matrix.ceru` from `vendor/Paletta/examples` to `target/desk`. From Luve, check the plan and use the following stdio launch command.
+Run [Paletta setup](https://github.com/Cerune-Lang/Paletta/blob/32393af533336fe5419eaf17e7447ca4d2f87093/README.en.md#inspect-the-project) in `vendor/Paletta` to create its process configuration. Copy `plan.json`, `sum.ceru`, `stop.ceru`, `array.ceru` and `matrix.ceru` from `vendor/Paletta/examples` to `target/desk`. From Luve, check the plan and use the following stdio launch command.
 
 ```sh
 cerune project plan luve-check --manifest Cerune.toml --route vm
-cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 37be54ad1b487e5a761178a22d747d1786a5a2b3c616b1f53e8f0180df11f44e --file-root target/desk --process-config vendor/Paletta/target/process.json -- plan.json
+cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 d6504659616448053231fc0a50468dd2a7fc1a88b74d73ec06b1372017892ada --file-root target/desk --process-config vendor/Paletta/target/process.json -- plan.json
 ```
 
-Call `paletta_cases` to list all approved names in `cases` and the subset that checks saved IR and VM in `image_cases`. Pass just the name to `paletta_verify`.
+If the plan check fails at startup, `luve-check` replies to the first valid `initialize` request with `error.code` set to `-32603` and exits immediately. `error.message` contains only the reason name.
+
+- For `invalid-plan`, check the plan format and compare the source SHA-256 with the value in the plan.
+- `compiler-digest-failed`, `plan-digest-failed` and `source-digest-failed` mean the SHA-256 digest of the compiler, plan or source file could not be obtained, respectively.
+
+After a successful startup, `paletta_cases` reads the loaded plan without calling the compiler. The replies omit source text and expected output.
+
+Pass `{}` to `paletta_cases` to get all names in `cases` and the subset that also checks saved IR and VM in `image_cases`. Pass `{"name":"sum"}` to inspect that case’s name, whether it uses images and the image size limit. To run a case, pass its name to `paletta_verify` as shown below.
 
 | Arguments | Expected behavior |
 | --- | --- |
@@ -155,9 +163,23 @@ Call `paletta_cases` to list all approved names in `cases` and the subset that c
 | `{"name":"array"}` | Print `["青空"]` and a newline, then stop at `a[1]` on all six routes |
 | `{"name":"matrix"}` | Change the second seat and check that the copy keeps the original value. The reply records the output size (24 bytes) and verdict for each of the six routes. |
 
-Check `structuredContent.passed` for the verdict and `routes` for output lengths and stop sites. The images and output text stay between Paletta and the compiler.
+Check `structuredContent.passed` for the verdict and `routes` for output lengths and stop sites. A `timeout` status in a `paletta_verify` route means a child process reached its time limit during verification. The images and output text stay between Paletta and the compiler.
 
 Only the operator chooses the executable, arguments and approved files. Review documents and plans before sharing them with any client. Requests run in order (64 KiB per line including LF). Cancellation cannot interrupt a synchronous check. The bundled configuration allows five seconds per child.
+
+### Inspect the packet examples before running them
+
+Choose one example below from `vendor/Paletta/examples`. Create a dedicated folder in Luve and copy in the ten guides from `target/desk` and the selected example’s `plan.json` and `program.ceru`. For example, if you create `target/receipt` for the `receipt` case, use `--file-root target/receipt` in the launch command above.
+
+| Example | `paletta_cases` arguments | `structuredContent` |
+| --- | --- | --- |
+| [Bytes remaining](https://github.com/Cerune-Lang/Paletta/tree/32393af533336fe5419eaf17e7447ca4d2f87093/examples/numeric) | `{"name":"numeric"}` | `{"name":"numeric","images":false,"image_bytes":null}` |
+| [Packet receipt](https://github.com/Cerune-Lang/Paletta/tree/32393af533336fe5419eaf17e7447ca4d2f87093/examples/receipt) | `{"name":"receipt"}` | `{"name":"receipt","images":true,"image_bytes":600000}` |
+
+- For `numeric`, use the Cerune v0.12.0 release with `vendor/Paletta/target/process.json` from the setup above. The four routes run directly from source, so the image limit is `null`.
+- For `receipt`, follow the [Paletta instructions](https://github.com/Cerune-Lang/Paletta/blob/32393af533336fe5419eaf17e7447ca4d2f87093/README.en.md#choose-the-ir-and-vm-image-size-limit) to register a development compiler. Append `--image-bytes 600000` to the `configure` command. Start Luve with `--process-config vendor/Paletta/target/receipt/process.json`. The 600000-byte limit applies to each of the IR and VM images.
+
+To run the example, pass the same arguments to `paletta_verify`. To switch examples, restart `luve-check` with the corresponding folder and process configuration.
 
 ### Replay the same replies with a saved checker
 
@@ -169,7 +191,7 @@ To try the saved checker, finish the setup above with the ten v0.12.0 guides. Ke
 set -eu
 dir=$(mktemp -d target/replies.XXXXXXXX)
 cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm \
-  --permissions-sha256 37be54ad1b487e5a761178a22d747d1786a5a2b3c616b1f53e8f0180df11f44e \
+  --permissions-sha256 d6504659616448053231fc0a50468dd2a7fc1a88b74d73ec06b1372017892ada \
   --file-root target/desk --process-config vendor/Paletta/target/process.json -- plan.json \
   < tests/requests.jsonl > "$dir/replies.jsonl"
 for route in ir vm; do
@@ -191,7 +213,7 @@ The [sample function](tests/exports) takes an `i32` and an `f32` and returns an 
 
 ```sh
 cerune project plan luve-exports --manifest Cerune.toml --route vm
-cerune project run luve-exports --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 37be54ad1b487e5a761178a22d747d1786a5a2b3c616b1f53e8f0180df11f44e --file-root tests/exports < tests/exports.jsonl
+cerune project run luve-exports --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 d6504659616448053231fc0a50468dd2a7fc1a88b74d73ec06b1372017892ada --file-root tests/exports < tests/exports.jsonl
 ```
 
 Read `cerune://evidence/exports` from the MCP client. Reading and searching access the same one-line summary.
@@ -210,7 +232,7 @@ Names, source and raw file contents stay local. This application has read access
 
 ```sh
 cerune project plan luve-constants --manifest Cerune.toml --route vm
-cerune project run luve-constants --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 37be54ad1b487e5a761178a22d747d1786a5a2b3c616b1f53e8f0180df11f44e --file-root tests/constants < tests/constants.jsonl
+cerune project run luve-constants --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 d6504659616448053231fc0a50468dd2a7fc1a88b74d73ec06b1372017892ada --file-root tests/constants < tests/constants.jsonl
 ```
 
 Read `cerune://evidence/constants` with MCP `resources/read`. The sample returns `IR / VM | Matched / 一致 | count=2 steps=48`. Both reports record 39 instructions for constant ID `2` and 9 for ID `5`. The `cerune_search` tool searches this single line.
@@ -265,14 +287,14 @@ Place the two files below in an empty `target/reports`. Luve reads them on start
 
 | File | MCP URI | What the report checks |
 | --- | --- | --- |
-| `program.record.json` from [Paletta](vendor/Paletta/README.en.md) | `cerune://evidence/cisa` | Cisa's 17-word ROM printed 20, 10 and 12 on four routes and exited normally |
+| `program.record.json` from [Paletta](https://github.com/Cerune-Lang/Paletta/blob/32393af533336fe5419eaf17e7447ca4d2f87093/README.en.md#verify-an-earlier-single-file-cpu-run) | `cerune://evidence/cisa` | Cisa's 17-word ROM printed 20, 10 and 12 on four routes and exited normally |
 | `liseos.entry.json` from the `liseos-entry` artifact in [LiseOS CI](https://github.com/Cerune-Lang/LiseOS/actions/workflows/bootstrap.yml) | `cerune://evidence/liseos` | QEMU reached `main` in the selected ELF |
 
 Supply two lowercase SHA-256 values from trusted builds. Set `compiler` to the output of `cerune digest --compiler` from the compiler used for Cisa. Set `elf` to the digest of the booted `liseos.elf`. Check the source repository and commit of any CI reports you use.
 
 ```sh
 cerune project plan luve-evidence --manifest Cerune.toml --route vm
-cerune project run luve-evidence --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 37be54ad1b487e5a761178a22d747d1786a5a2b3c616b1f53e8f0180df11f44e --file-root target/reports -- "$compiler" "$elf"
+cerune project run luve-evidence --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 d6504659616448053231fc0a50468dd2a7fc1a88b74d73ec06b1372017892ada --file-root target/reports -- "$compiler" "$elf"
 ```
 
 A mismatch gives “Record rejected” for that resource. Search covers the two summaries. Raw records and hashes stay local. To repeat a check, run Paletta or the LiseOS boot test and restart Luve with the new results.

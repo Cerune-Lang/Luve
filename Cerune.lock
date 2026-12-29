@@ -26,8 +26,8 @@
     "vendor/Paletta/lib/evidence.ceru": "a763d44e854adc5edda5c4cf5e96ec69f0ca03a9fe855c3d3348da6be6902baf",
     "vendor/Paletta/lib/exports.ceru": "d4a82d231b2ee666af22a2e46ddf553cd4595411312518d14ce13d04022ccb35",
     "vendor/Paletta/lib/json.ceru": "400daeef6da40082092c3cb286f6b046581e899c5ad4ed57818e1321e8ac4f50",
-    "vendor/Paletta/lib/plan.ceru": "0d54f94b39758f6d526b72a5b25ce943e24948bd597e1c2e236716294c1bf771",
-    "vendor/Paletta/lib/verify.ceru": "0fed6caddcee6461a5b2b3b9306e729fccaac0e3965524535fc551d5a0d504fb"
+    "vendor/Paletta/lib/plan.ceru": "33a4047bcf5a95f5bcc92af0dd19239e75d747f567af2e3e8815f48e7fb7221a",
+    "vendor/Paletta/lib/verify.ceru": "9f591671244c3ae8b7450555d24dfe03c48679148bae9902d93992721527cc15"
   },
   "imports": {
     "vendor/Paletta/lib/constant_evaluations.ceru": {

@@ -1,5 +1,4 @@
 import "std:env" as env;
-import "guides.ceru" as guides;
 import "session.ceru" as session;
 import "pkg:paletta::plan" as plan;
 
@@ -10,10 +9,5 @@ fn main() -> void {
     env::Argument::Value { text: file } = env::arg(0) else {
         return;
     };
-    book: = plan::load(file);
-    if book.compiler == "" {
-        return;
-    }
-    pages: = guides::load();
-    session::serve(borrow pages, book);
+    session::serve_check(plan::load_checked(file));
 }
