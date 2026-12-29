@@ -7,7 +7,7 @@ Luve is a local [MCP server](https://modelcontextprotocol.io/specification/2025-
 | Application | Client tools | Access |
 | --- | --- | --- |
 | `luve` | `cerune_search` | Read ten Japanese and English manuals |
-| `luve-check` | `cerune_search`, `paletta_cases`, `paletta_verify` | Read the guides and plan, inspect case settings and run the registered compiler |
+| `luve-check` | `cerune_search`, `paletta_cases`, `paletta_verify` | Read the guides and plan, inspect [case settings and expected results](#check-the-expected-result-before-running-a-case) and run the registered compiler |
 | `luve-evidence` | `cerune_search` | Read summaries of two saved checks |
 | `luve-exports` | `cerune_search` | Read the [Native and WAT declaration comparison](#compare-native-and-wat-exports) |
 | `luve-constants` | `cerune_search` | [Compare IR and VM constant evaluation counts](#compare-constant-evaluation-counts) |
@@ -82,6 +82,7 @@ After receiving the `initialize` reply, send `{"jsonrpc":"2.0","method":"notific
 | A URI string outside the list | `-32002` (`Resource not found`). Check the resources on the running server. |
 | Missing `arguments.name` in `paletta_verify`, or a null, number or empty string for `name` in `paletta_cases` or `paletta_verify` | `-32602`. Send a case name as a string, for example `{"name":"sum"}`. |
 | A path such as `../sum` in `paletta_cases` | `-32602`. Use 1–48 characters. Begin with a lowercase ASCII letter and use lowercase ASCII letters, digits, `_` or `-`. |
+| `expectation` without a `name`, a string such as `"true"` in place of a boolean, or an unknown key in `paletta_cases` or `paletta_verify` | `-32602`. Use `{"name":"stop","expectation":true}` with `paletta_cases` and just `{"name":"stop"}` with `paletta_verify`. |
 | A valid case name outside the plan | `structuredContent.error` is `unknown-case`. Pick a name from `paletta_cases`. |
 
 A `ping` with no `id` is a notification. Luve reads the next line without replying. With `"id":""`, Luve returns the same empty string as the ID and `{}` as the result. With `"id":null`, it returns `-32600` (Invalid Request).
@@ -152,9 +153,21 @@ If the plan check fails at startup, `luve-check` replies to the first valid `ini
 - For `invalid-plan`, check the plan format and compare the source SHA-256 with the value in the plan.
 - `compiler-digest-failed`, `plan-digest-failed` and `source-digest-failed` mean the SHA-256 digest of the compiler, plan or source file could not be obtained, respectively.
 
-After a successful startup, `paletta_cases` reads the loaded plan without calling the compiler. The replies omit source text and expected output.
+### Check the expected result before running a case
 
-Pass `{}` to `paletta_cases` to get all names in `cases` and the subset that also checks saved IR and VM in `image_cases`. Pass `{"name":"sum"}` to inspect that case’s name, whether it uses images and the image size limit. To run a case, pass its name to `paletta_verify` as shown below.
+After startup, `paletta_cases` answers directly from the loaded plan. Pass `{}` to get all names in `cases` and the subset that also checks saved IR and VM in `image_cases`. Pass `{"name":"stop"}` to see the case name, whether it uses saved images and the per-image byte limit.
+
+Pass `{"name":"stop","expectation":true}` to include the expected result in `structuredContent`. The source and expected output text stay local.
+
+```json
+{"name":"stop","images":false,"image_bytes":null,"expectation":{"stdout_bytes":4,"stop":{"code":"division-by-zero","start":64,"end":69}}}
+```
+
+`stdout_bytes` counts UTF-8 bytes in standard output, including newlines. This case should print four bytes and stop on division by zero at source byte offsets 64 through 68. Offsets start at zero and exclude `end`.
+
+For `{"name":"sum","expectation":true}`, the value of `expectation` is `{"stdout_bytes":3,"stop":null}`. The program should print three bytes and exit normally.
+
+Omit `expectation` or set it to `false` for just the case settings. To run a case, pass only `name` to `paletta_verify`. Paletta checks the output text against the plan as well.
 
 | Arguments | Expected behavior |
 | --- | --- |
@@ -163,7 +176,19 @@ Pass `{}` to `paletta_cases` to get all names in `cases` and the subset that als
 | `{"name":"array"}` | Print `["青空"]` and a newline, then stop at `a[1]` on all six routes |
 | `{"name":"matrix"}` | Change the second seat and check that the copy keeps the original value. The reply records the output size (24 bytes) and verdict for each of the six routes. |
 
-Check `structuredContent.passed` for the verdict and `routes` for output lengths and stop sites. A `timeout` status in a `paletta_verify` route means a child process reached its time limit during verification. The images and output text stay between Paletta and the compiler.
+Check `structuredContent.passed` for the verdict and `routes` for each route’s output length and stop location. Images and output text stay between Paletta and the compiler.
+
+### Inspect a timed-out route
+
+In a row with `status` set to `timeout`, read [`progress`](https://github.com/Cerune-Lang/Paletta/blob/main/README.en.md#reading-a-timeout). The `started` field tells you whether the child started. The `phase` field identifies the operation at the deadline. For example, `wait` means waiting for the child to exit. A route with `stage` set to `build` was creating an IR or VM image. Results from earlier routes stay in the record.
+
+| Field in `progress` | How to read it |
+| --- | --- |
+| `stdin_requested` and `stdin_accepted` | Bytes of input requested and bytes accepted by the pipe. |
+| `stdout_read` and `stderr_read` | Bytes read from standard output and standard error. When `progress_known` is `false`, the accepted and read counts are confirmed lower bounds. |
+| `cleanup` and `cleanup_reported` | The runtime’s assessment of cleanup including its deadline, and the host’s own report. |
+
+A timeout sets `passed` to `false` and `agreement` to `null`. To retry, call `paletta_verify` again.
 
 Only the operator chooses the executable, arguments and approved files. Review documents and plans before sharing them with any client. Requests run in order (64 KiB per line including LF). Cancellation cannot interrupt a synchronous check. The bundled configuration allows five seconds per child.
 
@@ -179,7 +204,7 @@ Choose one example below from `vendor/Paletta/examples`. Create a dedicated fold
 - For `numeric`, use the Cerune v0.12.0 release with `vendor/Paletta/target/process.json` from the setup above. The four routes run directly from source, so the image limit is `null`.
 - For `receipt`, follow the [Paletta instructions](https://github.com/Cerune-Lang/Paletta/blob/32393af533336fe5419eaf17e7447ca4d2f87093/README.en.md#choose-the-ir-and-vm-image-size-limit) to register a development compiler. Append `--image-bytes 600000` to the `configure` command. Start Luve with `--process-config vendor/Paletta/target/receipt/process.json`. The 600000-byte limit applies to each of the IR and VM images.
 
-To run the example, pass the same arguments to `paletta_verify`. To switch examples, restart `luve-check` with the corresponding folder and process configuration.
+Pass `{"name":"receipt","expectation":true}` to `paletta_cases` to see that the expected result is 75 bytes of standard output and a normal exit. To run it, pass `{"name":"receipt"}` to `paletta_verify`. To switch examples, restart `luve-check` with the corresponding folder and process configuration.
 
 ### Replay the same replies with a saved checker
 
