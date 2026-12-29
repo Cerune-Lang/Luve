@@ -1,0 +1,28 @@
+// Only the comparison fields become part of the session.
+import "pkg:paletta::evidence" as evidence;
+import "pkg:paletta::json" as j;
+
+pub fn summary(expected: string, actual: string) -> string {
+    match evidence::compare_output(expected, actual) {
+        evidence::Output::Matched { bytes: size } => {
+            return concat("Matched / 一致 | bytes=", j::decimal(size));
+        },
+        evidence::Output::Different {
+            offset: offset,
+            line: line,
+            byte_in_line: position,
+            expected_bytes: left,
+            actual_bytes: right,
+            line_endings_only: endings
+        } => {
+            return j::join(array_copy([
+                "Different / 不一致 | offset=", j::decimal(offset),
+                " line=", j::decimal(line),
+                " byte_in_line=", j::decimal(position),
+                " expected_bytes=", j::decimal(left),
+                " actual_bytes=", j::decimal(right),
+                " line_endings_only=", j::boolean(endings)
+            ]));
+        },
+    }
+}

@@ -16,6 +16,22 @@ Rejected / 入力不備 | side=vm
 Rejected / 入力不備 | side=pair
 '''
 
+[tests.output]
+target = "output-test"
+routes = ["hir", "mir", "ssa", "vm"]
+[tests.output.expect]
+termination = "normal"
+stdout = '''
+Matched / 一致 | bytes=0
+Matched / 一致 | bytes=3
+Different / 不一致 | offset=5 line=3 byte_in_line=3 expected_bytes=7 actual_bytes=7 line_endings_only=false
+Different / 不一致 | offset=1 line=1 byte_in_line=2 expected_bytes=4 actual_bytes=3 line_endings_only=true
+Different / 不一致 | offset=1 line=1 byte_in_line=2 expected_bytes=4 actual_bytes=3 line_endings_only=false
+Different / 不一致 | offset=2 line=1 byte_in_line=3 expected_bytes=3 actual_bytes=3 line_endings_only=false
+Different / 不一致 | offset=7 line=1 byte_in_line=8 expected_bytes=8 actual_bytes=7 line_endings_only=false
+Different / 不一致 | offset=8 line=2 byte_in_line=1 expected_bytes=8 actual_bytes=9 line_endings_only=false
+'''
+
 [tests.search]
 target = "search-test"
 routes = ["hir", "mir", "ssa", "vm"]
