@@ -18,7 +18,7 @@ jobs:
         runner: [ubuntu-24.04, windows-2025]
     timeout-minutes: 18
     env:
-      LUVE_PERMISSIONS: '37be54ad1b487e5a761178a22d747d1786a5a2b3c616b1f53e8f0180df11f44e'
+      LUVE_PERMISSIONS: 'd6504659616448053231fc0a50468dd2a7fc1a88b74d73ec06b1372017892ada'
     steps:
       - uses: actions/checkout@v6
         with:
