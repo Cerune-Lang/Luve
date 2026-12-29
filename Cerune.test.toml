@@ -100,6 +100,8 @@ stdin = '''
 {"method":
 {"jsonrpc":"2.0","id":77,"\u0069d":3,"method":"ping"}
 []
+{"jsonrpc":"2.0","method":"ping"}
+{"jsonrpc":"2.0","id":"","method":"ping"}
 {"jsonrpc":"2.0","id":null,"method":"ping"}
 {"jsonrpc":"2.0","id":1,"method":"ping","params":null}
 {"jsonrpc":"2.0","id":9223372036854775808,"method":"ping"}
@@ -111,6 +113,7 @@ stdout = '''
 {"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}
 {"jsonrpc":"2.0","id":null,"error":{"code":-32700,"message":"Parse error"}}
 {"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid Request"}}
+{"jsonrpc":"2.0","id":"","result":{}}
 {"jsonrpc":"2.0","id":null,"error":{"code":-32600,"message":"Invalid Request"}}
 {"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params"}}
 {"jsonrpc":"2.0","id":9223372036854775808,"result":{}}

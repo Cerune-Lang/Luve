@@ -81,6 +81,8 @@ After receiving the `initialize` reply, send `{"jsonrpc":"2.0","method":"notific
 | Missing `arguments.name` in `paletta_verify`, or a null, number or empty string | `-32602`. Send a case name as a string, for example `{"name":"sum"}`. |
 | A case name outside the plan | `structuredContent.error` is `unknown-case`. Pick a name from `paletta_cases`. |
 
+A `ping` with no `id` is a notification. Luve reads the next line without replying. With `"id":""`, Luve returns the same empty string as the ID and `{}` as the result. With `"id":null`, it returns `-32600` (Invalid Request).
+
 Replies preserve the digits and string escapes of the request `id`. For example, `"\u0031"` comes back as `"\u0031"`. See `tool-input` and `malformed` in the [test plan](Cerune.test.toml) for complete exchanges.
 
 ### Search one guide
@@ -99,7 +101,7 @@ When a reply includes `next`, pass that value as `after` in your next call. For 
 {"query":"test","uri":"cerune://docs/design/project-core.en.md","after":{"uri":"cerune://docs/design/project-core.en.md","line":120}}
 ```
 
-Keep the query and filters unchanged. Use an existing line number from 1 to 1,048,576 for `after.line`. [Paletta’s JSON conversion](https://github.com/Cerune-Lang/Paletta/blob/7e59d2e1c6d3d63f2392f1cff8063dd86840595d/docs/json.en.md) accepts the integer `1`. Passing `1.0`, `1e0` or `"1"` results in an invalid argument error. Search resumes on the following line and can continue into subsequent guides when searching all resources. The final page contains only `hits`. Positions refer to the guides loaded at startup. After updating the guides and restarting Luve, start a fresh search.
+Keep the query and filters unchanged. Use an existing line number from 1 to 1,048,576 for `after.line`. [Paletta’s JSON conversion](https://github.com/Cerune-Lang/Paletta/blob/f0372824b8ecdc2be2c4a39b1e737abb58a0643d/docs/json.en.md) accepts the integer `1`. Passing `1.0`, `1e0` or `"1"` results in an invalid argument error. Search resumes on the following line and can continue into subsequent guides when searching all resources. The final page contains only `hits`. Positions refer to the guides loaded at startup. After updating the guides and restarting Luve, start a fresh search.
 
 ### Save the server and check that it starts (development build)
 
@@ -107,10 +109,10 @@ The `project run` example above works with the v0.12.0 release. To save and repl
 
 | Application | Observed IR / VM formats | Why the compiler selected them |
 | --- | --- | --- |
-| `luve` | 49 / 43 | Each JSON image exceeds 2 MiB. |
-| `luve-check` | 50 / 44 | The highest VM instruction origin is NodeId 65,564, above the previous limit of 65,535. |
-| `luve-evidence` | 50 / 44 | The application has 2,055 functions including generated helpers. |
-| `luve-exports` | 47 / 41 | User and dependency sources total 72,444 bytes, above 64 KiB, excluding bundled standard modules. |
+| `luve` | 50 / 44 | The application has 2,062 functions including helpers. Its highest VM instruction origin is NodeId 66,294. The previous limits were 2,048 and 65,535 respectively. |
+| `luve-check` | 50 / 44 | The highest VM instruction origin is NodeId 66,473, above the previous limit of 65,535. |
+| `luve-evidence` | 50 / 44 | The application has 2,080 functions including generated helpers. |
+| `luve-exports` | 47 / 41 | User and dependency sources total 72,751 bytes, above 64 KiB, excluding bundled standard modules. |
 
 These observations come from Windows x86-64. Library and compiler updates can change the selected formats. Use the same compiler for saving and replay.
 
@@ -180,7 +182,7 @@ Expect `ir ok` followed by `vm ok`. Only the initial session invokes Paletta. Bo
 
 ## Compare Native and WAT exports
 
-At startup `luve-exports` uses [Paletta](https://github.com/Cerune-Lang/Paletta/blob/7e59d2e1c6d3d63f2392f1cff8063dd86840595d/docs/exports.en.md) to compare declarations. Place the two `exports.json` reports generated from the same sources in a dedicated folder as `native.json` and `wat.json`. Each file may contain up to 32,768 bytes.
+At startup `luve-exports` uses [Paletta](https://github.com/Cerune-Lang/Paletta/blob/f0372824b8ecdc2be2c4a39b1e737abb58a0643d/docs/exports.en.md) to compare declarations. Place the two `exports.json` reports generated from the same sources in a dedicated folder as `native.json` and `wat.json`. Each file may contain up to 32,768 bytes.
 
 The [sample function](tests/exports) takes an `i32` and an `f32` and returns an `f32`. Changing every `f32` to `f64` in the WAT report yields `Different` at the first mismatched parameter. Point `--file-root` at your folder for a real comparison.
 

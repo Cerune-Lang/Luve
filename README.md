@@ -81,6 +81,8 @@ foreach ($name in 'language','cli','architecture','project-core','observation-bu
 | `paletta_verify` の `arguments.name` を省略、または `null`、数値、空文字列を指定 | `-32602`。`{"name":"sum"}` のように作例名を文字列で送ります。 |
 | 計画にない作例名を文字列で指定 | `structuredContent.error` が `unknown-case` になります。`paletta_cases` から名前を選びます。 |
 
+`ping` で `id` を省略すると、Luve は通知として扱い、次の入力に進みます。`"id":""` には同じ空文字列の ID と `result` の `{}` を返し、`"id":null` には `-32600`（Invalid Request）を返します。
+
 `id` に指定した整数の桁や文字列のエスケープ表記は応答にもそのまま残ります。たとえば `"\u0031"` には `"\u0031"` が返ります。[テスト計画](Cerune.test.toml) の `tool-input` と `malformed` で要求と応答を確認できます。
 
 ### 特定の資料を調べる
@@ -99,7 +101,7 @@ foreach ($name in 'language','cli','architecture','project-core','observation-bu
 {"query":"test","uri":"cerune://docs/design/project-core.ja.md","after":{"uri":"cerune://docs/design/project-core.ja.md","line":120}}
 ```
 
-同じ検索語と条件のまま、指定行の次から読みます。`after.line` は資料にある行の番号を 1〜1,048,576 の整数で指定します。[Paletta の JSON 変換](https://github.com/Cerune-Lang/Paletta/blob/7e59d2e1c6d3d63f2392f1cff8063dd86840595d/docs/json.ja.md)で `1` を整数として読み、`1.0`、`1e0`、`"1"` には引数エラーを返します。全体検索では次の資料にも進みます。最後の応答は `hits` のみです。行番号は起動時の資料に対応するので、資料を差し替えて再起動したら最初から検索してください。
+同じ検索語と条件のまま、指定行の次から読みます。`after.line` は資料にある行の番号を 1〜1,048,576 の整数で指定します。[Paletta の JSON 変換](https://github.com/Cerune-Lang/Paletta/blob/f0372824b8ecdc2be2c4a39b1e737abb58a0643d/docs/json.ja.md)で `1` を整数として読み、`1.0`、`1e0`、`"1"` には引数エラーを返します。全体検索では次の資料にも進みます。最後の応答は `hits` のみです。行番号は起動時の資料に対応するので、資料を差し替えて再起動したら最初から検索してください。
 
 ### サーバーを保存して起動を確かめる（開発版）
 
@@ -107,10 +109,10 @@ foreach ($name in 'language','cli','architecture','project-core','observation-bu
 
 | アプリ | 今回確認した IR / VM の形式 | 選ばれた理由 |
 | --- | --- | --- |
-| `luve` | 49 / 43 | 保存する JSON が 2 MiB を超えます。 |
-| `luve-check` | 50 / 44 | VM 命令の出自を示す NodeId が最大 65,564 で、従来の上限 65,535 を超えます。 |
-| `luve-evidence` | 50 / 44 | 生成した補助関数などを含めて 2,055 関数あります。 |
-| `luve-exports` | 47 / 41 | 標準モジュールを除くソースが合計 72,444 バイトで、64 KiB を超えます。 |
+| `luve` | 50 / 44 | 補助関数を含めて 2,062 関数あり、VM 命令の NodeId は最大 66,294 です。従来の上限はそれぞれ 2,048 と 65,535 です。 |
+| `luve-check` | 50 / 44 | VM 命令の出自を示す NodeId が最大 66,473 で、従来の上限 65,535 を超えます。 |
+| `luve-evidence` | 50 / 44 | 生成した補助関数などを含めて 2,080 関数あります。 |
+| `luve-exports` | 47 / 41 | 標準モジュールを除くソースが合計 72,751 バイトで、64 KiB を超えます。 |
 
 この表は Windows x86-64 での確認結果です。ライブラリとコンパイラの更新によって選ばれる形式が変わるので、保存時と同じコンパイラで再実行します。
 
@@ -180,7 +182,7 @@ done
 
 ## Native と WAT の公開関数を比べる
 
-`luve-exports` は起動時に [Paletta](https://github.com/Cerune-Lang/Paletta/blob/7e59d2e1c6d3d63f2392f1cff8063dd86840595d/docs/exports.ja.md) で公開一覧を比較します。同じソースから作った Native と WAT の `exports.json` を、専用フォルダにそれぞれ `native.json` と `wat.json` という名前で置きます。各ファイルの上限は 32,768 バイトです。
+`luve-exports` は起動時に [Paletta](https://github.com/Cerune-Lang/Paletta/blob/f0372824b8ecdc2be2c4a39b1e737abb58a0643d/docs/exports.ja.md) で公開一覧を比較します。同じソースから作った Native と WAT の `exports.json` を、専用フォルダにそれぞれ `native.json` と `wat.json` という名前で置きます。各ファイルの上限は 32,768 バイトです。
 
 [作例](tests/exports)は、引数が `i32` と `f32`、戻り値が `f32` の関数1件です。WAT 側の `f32` を全て `f64` に変えると、最初の差が引数にあることを `Different` で確認できます。実際の比較では `--file-root` に上記のフォルダを指定します。
 
