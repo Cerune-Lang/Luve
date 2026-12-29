@@ -11,6 +11,7 @@ Luve is a local [MCP server](https://modelcontextprotocol.io/specification/2025-
 | `luve-evidence` | `cerune_search` | Read summaries of two saved checks |
 | `luve-exports` | `cerune_search` | Read the [Native and WAT declaration comparison](#compare-native-and-wat-exports) |
 | `luve-constants` | `cerune_search` | [Compare IR and VM constant evaluation counts](#compare-constant-evaluation-counts) |
+| `luve-output` | `cerune_search` | [Find the first differing line in saved standard output](#compare-saved-standard-output) |
 
 ## Check the project
 
@@ -61,7 +62,7 @@ Review [the requested permissions](Cerune.permissions.toml) and check the SHA-25
         "--manifest", "/path/to/Luve/Cerune.toml",
         "--allow-read", "/path/to/Luve",
         "--route", "vm",
-        "--permissions-sha256", "aac1a42203f7242b1c2b655bc86fdfb689ea148167122258dd82584ed0c94f14",
+        "--permissions-sha256", "37be54ad1b487e5a761178a22d747d1786a5a2b3c616b1f53e8f0180df11f44e",
         "--file-root", "/path/to/Luve/target/desk"
       ]
     }
@@ -127,7 +128,7 @@ for route in ir vm; do
   reply=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"ping"}' |
     "$CERUNE_DEV" run-image "$route" "$dir/$route.json" --allow-stdin \
       --manifest Cerune.toml --target luve \
-      --permissions-sha256 aac1a42203f7242b1c2b655bc86fdfb689ea148167122258dd82584ed0c94f14 \
+      --permissions-sha256 37be54ad1b487e5a761178a22d747d1786a5a2b3c616b1f53e8f0180df11f44e \
       --file-root target/desk)
   printf '%s %s\n' "$route" "$reply"
   test "$reply" = '{"jsonrpc":"2.0","id":1,"result":{}}'
@@ -142,7 +143,7 @@ Run [Paletta setup](vendor/Paletta/README.en.md) in `vendor/Paletta` to create i
 
 ```sh
 cerune project plan luve-check --manifest Cerune.toml --route vm
-cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 aac1a42203f7242b1c2b655bc86fdfb689ea148167122258dd82584ed0c94f14 --file-root target/desk --process-config vendor/Paletta/target/process.json -- plan.json
+cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 37be54ad1b487e5a761178a22d747d1786a5a2b3c616b1f53e8f0180df11f44e --file-root target/desk --process-config vendor/Paletta/target/process.json -- plan.json
 ```
 
 Call `paletta_cases` to list all approved names in `cases` and the subset that checks saved IR and VM in `image_cases`. Pass just the name to `paletta_verify`.
@@ -168,7 +169,7 @@ To try the saved checker, finish the setup above with the ten v0.12.0 guides. Ke
 set -eu
 dir=$(mktemp -d target/replies.XXXXXXXX)
 cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm \
-  --permissions-sha256 aac1a42203f7242b1c2b655bc86fdfb689ea148167122258dd82584ed0c94f14 \
+  --permissions-sha256 37be54ad1b487e5a761178a22d747d1786a5a2b3c616b1f53e8f0180df11f44e \
   --file-root target/desk --process-config vendor/Paletta/target/process.json -- plan.json \
   < tests/requests.jsonl > "$dir/replies.jsonl"
 for route in ir vm; do
@@ -190,7 +191,7 @@ The [sample function](tests/exports) takes an `i32` and an `f32` and returns an 
 
 ```sh
 cerune project plan luve-exports --manifest Cerune.toml --route vm
-cerune project run luve-exports --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 aac1a42203f7242b1c2b655bc86fdfb689ea148167122258dd82584ed0c94f14 --file-root tests/exports < tests/exports.jsonl
+cerune project run luve-exports --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 37be54ad1b487e5a761178a22d747d1786a5a2b3c616b1f53e8f0180df11f44e --file-root tests/exports < tests/exports.jsonl
 ```
 
 Read `cerune://evidence/exports` from the MCP client. Reading and searching access the same one-line summary.
@@ -209,7 +210,7 @@ Names, source and raw file contents stay local. This application has read access
 
 ```sh
 cerune project plan luve-constants --manifest Cerune.toml --route vm
-cerune project run luve-constants --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 aac1a42203f7242b1c2b655bc86fdfb689ea148167122258dd82584ed0c94f14 --file-root tests/constants < tests/constants.jsonl
+cerune project run luve-constants --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 37be54ad1b487e5a761178a22d747d1786a5a2b3c616b1f53e8f0180df11f44e --file-root tests/constants < tests/constants.jsonl
 ```
 
 Read `cerune://evidence/constants` with MCP `resources/read`. The sample returns `IR / VM | Matched / 一致 | count=2 steps=48`. Both reports record 39 instructions for constant ID `2` and 9 for ID `5`. The `cerune_search` tool searches this single line.
@@ -233,6 +234,31 @@ printf '%s\n' "$reports"
 
 Replace `--file-root tests/constants` in the startup command above with `--file-root "$reports"`. Luve reads both files at startup, up to 32,768 bytes each. Restart after changing a report. Source text, paths and hashes stay local.
 
+## Compare saved standard output
+
+`luve-output` compares `expected.stdout` and `actual.stdout` without rerunning the original program. At startup it reads each UTF-8 file once, up to 65,536 bytes per file, and calls [Paletta’s `compare_output`](https://github.com/Cerune-Lang/Paletta/blob/328651e20015c281ab1cc82d88899a86bc471ce3/lib/evidence.ceru#L43).
+
+Try the [sample files](tests/output) in Bash. Check the [two files Luve may read](Cerune.permissions.toml) in the plan, then enter the `permissions-sha256` value it prints.
+
+```bash
+cerune project plan luve-output --manifest Cerune.toml --route vm
+read -r -p 'permissions-sha256 = ' pin &&
+  cerune project run luve-output --manifest Cerune.toml --allow-read . --route vm \
+    --permissions-sha256 "$pin" --file-root tests/output < tests/output.jsonl
+```
+
+The `resources/read` request in [tests/output.jsonl](tests/output.jsonl) reads this line from `cerune://evidence/output`.
+
+```text
+Different / 不一致 | offset=8 line=2 byte_in_line=2 expected_bytes=10 actual_bytes=10 line_endings_only=false
+```
+
+The expected output is `status\n10\n` and the actual output is `status\n11\n`, with `\n` denoting LF. The first difference is at byte 2 of line 2, or byte offset 8 counting from zero. When `line_endings_only=true`, replacing CRLF with LF in both files makes them match.
+
+The session keeps only the summary. Searching for `byte_in_line` with `cerune_search` finds this line. Searching for `status` from the original text returns no hits.
+
+To compare your own files, set `--file-root` to their directory. Use only data suitable for publication because traces can contain the input text. Restart Luve after updating either file.
+
 ## Read saved results
 
 Place the two files below in an empty `target/reports`. Luve reads them on startup and returns fixed summaries.
@@ -246,7 +272,7 @@ Supply two lowercase SHA-256 values from trusted builds. Set `compiler` to the o
 
 ```sh
 cerune project plan luve-evidence --manifest Cerune.toml --route vm
-cerune project run luve-evidence --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 aac1a42203f7242b1c2b655bc86fdfb689ea148167122258dd82584ed0c94f14 --file-root target/reports -- "$compiler" "$elf"
+cerune project run luve-evidence --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 37be54ad1b487e5a761178a22d747d1786a5a2b3c616b1f53e8f0180df11f44e --file-root target/reports -- "$compiler" "$elf"
 ```
 
 A mismatch gives “Record rejected” for that resource. Search covers the two summaries. Raw records and hashes stay local. To repeat a check, run Paletta or the LiseOS boot test and restart Luve with the new results.
