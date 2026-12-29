@@ -10,6 +10,7 @@ Luve is a local [MCP server](https://modelcontextprotocol.io/specification/2025-
 | `luve-check` | `cerune_search`, `paletta_cases`, `paletta_verify` | Also read the reviewed plan and run the registered compiler |
 | `luve-evidence` | `cerune_search` | Read summaries of two saved checks |
 | `luve-exports` | `cerune_search` | Read the [Native and WAT declaration comparison](#compare-native-and-wat-exports) |
+| `luve-constants` | `cerune_search` | [Compare IR and VM constant evaluation counts](#compare-constant-evaluation-counts) |
 
 ## Check the project
 
@@ -24,7 +25,7 @@ cerune project test --manifest Cerune.toml --tests Cerune.test.toml --allow-read
 cerune project plan luve --manifest Cerune.toml --route vm
 ```
 
-For an existing clone, run `git submodule update --init`. [Cerune.toml](Cerune.toml) maps the imports `pkg:paletta::json`, `plan`, `verify`, `evidence` and `exports` to [Paletta](https://github.com/Cerune-Lang/Paletta). [Cerune.lock](Cerune.lock) pins the manifest and library sources. Run `cerune project graph luve --manifest Cerune.toml --allow-read .` to trace imports.
+For an existing clone, run `git submodule update --init`. [Cerune.toml](Cerune.toml) maps the imports `pkg:paletta::json`, `plan`, `verify`, `evidence`, `exports` and `constant-evaluations` to [Paletta](https://github.com/Cerune-Lang/Paletta). [Cerune.lock](Cerune.lock) pins the manifest and library sources. Run `cerune project graph luve --manifest Cerune.toml --allow-read .` to trace imports.
 
 [CI](.github/workflows/check.yml) reads ten guides from the same release and uses examples from the pinned Paletta submodule to compare 18 replies across HIR, MIR, SSA and VM. The [reply test](tests/replies.ceru) checks output length, exit status, stop reason, node and source span for each route. It reports the case name if even one row disagrees with the fixture despite a passing summary.
 
@@ -60,7 +61,7 @@ Review [the requested permissions](Cerune.permissions.toml) and check the SHA-25
         "--manifest", "/path/to/Luve/Cerune.toml",
         "--allow-read", "/path/to/Luve",
         "--route", "vm",
-        "--permissions-sha256", "c197cc0878694bc16d6260d5376365e0c0826856e2a3c92b3d75bad0c75f83c0",
+        "--permissions-sha256", "aac1a42203f7242b1c2b655bc86fdfb689ea148167122258dd82584ed0c94f14",
         "--file-root", "/path/to/Luve/target/desk"
       ]
     }
@@ -112,7 +113,8 @@ The `project run` example above works with the v0.12.0 release. To save and repl
 | `luve` | 50 / 44 | The application has 2,062 functions including helpers. Its highest VM instruction origin is NodeId 66,294. The previous limits were 2,048 and 65,535 respectively. |
 | `luve-check` | 50 / 44 | The highest VM instruction origin is NodeId 66,473, above the previous limit of 65,535. |
 | `luve-evidence` | 50 / 44 | The application has 2,080 functions including generated helpers. |
-| `luve-exports` | 47 / 41 | User and dependency sources total 72,751 bytes, above 64 KiB, excluding bundled standard modules. |
+| `luve-exports` | 47 / 41 | User and dependency sources total 72,797 bytes, above 64 KiB, excluding bundled standard modules. |
+| `luve-constants` | 47 / 41 | User and dependency sources total 69,998 bytes, above 64 KiB, excluding bundled standard modules. |
 
 These observations come from Windows x86-64. Library and compiler updates can change the selected formats. Use the same compiler for saving and replay.
 
@@ -125,7 +127,7 @@ for route in ir vm; do
   reply=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"ping"}' |
     "$CERUNE_DEV" run-image "$route" "$dir/$route.json" --allow-stdin \
       --manifest Cerune.toml --target luve \
-      --permissions-sha256 c197cc0878694bc16d6260d5376365e0c0826856e2a3c92b3d75bad0c75f83c0 \
+      --permissions-sha256 aac1a42203f7242b1c2b655bc86fdfb689ea148167122258dd82584ed0c94f14 \
       --file-root target/desk)
   printf '%s %s\n' "$route" "$reply"
   test "$reply" = '{"jsonrpc":"2.0","id":1,"result":{}}'
@@ -140,7 +142,7 @@ Run [Paletta setup](vendor/Paletta/README.en.md) in `vendor/Paletta` to create i
 
 ```sh
 cerune project plan luve-check --manifest Cerune.toml --route vm
-cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 c197cc0878694bc16d6260d5376365e0c0826856e2a3c92b3d75bad0c75f83c0 --file-root target/desk --process-config vendor/Paletta/target/process.json -- plan.json
+cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 aac1a42203f7242b1c2b655bc86fdfb689ea148167122258dd82584ed0c94f14 --file-root target/desk --process-config vendor/Paletta/target/process.json -- plan.json
 ```
 
 Call `paletta_cases` to list all approved names in `cases` and the subset that checks saved IR and VM in `image_cases`. Pass just the name to `paletta_verify`.
@@ -166,7 +168,7 @@ To try the saved checker, finish the setup above with the ten v0.12.0 guides. Ke
 set -eu
 dir=$(mktemp -d target/replies.XXXXXXXX)
 cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm \
-  --permissions-sha256 c197cc0878694bc16d6260d5376365e0c0826856e2a3c92b3d75bad0c75f83c0 \
+  --permissions-sha256 aac1a42203f7242b1c2b655bc86fdfb689ea148167122258dd82584ed0c94f14 \
   --file-root target/desk --process-config vendor/Paletta/target/process.json -- plan.json \
   < tests/requests.jsonl > "$dir/replies.jsonl"
 for route in ir vm; do
@@ -188,7 +190,7 @@ The [sample function](tests/exports) takes an `i32` and an `f32` and returns an 
 
 ```sh
 cerune project plan luve-exports --manifest Cerune.toml --route vm
-cerune project run luve-exports --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 c197cc0878694bc16d6260d5376365e0c0826856e2a3c92b3d75bad0c75f83c0 --file-root tests/exports < tests/exports.jsonl
+cerune project run luve-exports --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 aac1a42203f7242b1c2b655bc86fdfb689ea148167122258dd82584ed0c94f14 --file-root tests/exports < tests/exports.jsonl
 ```
 
 Read `cerune://evidence/exports` from the MCP client. Reading and searching access the same one-line summary.
@@ -200,6 +202,36 @@ Read `cerune://evidence/exports` from the MCP client. Reading and searching acce
 | `Rejected` | For `wat expected-value byte=20`, inspect byte 20 of the WAT document. Indices and offsets start at zero. |
 
 Names, source and raw file contents stay local. This application has read access only to the two reports. Restart Luve to load updated input. When upgrading existing clients, review the added [permissions](Cerune.permissions.toml) and use the new digest shown by `project plan` for each application.
+
+## Compare constant evaluation counts
+
+`luve-constants` uses [Paletta](https://github.com/Cerune-Lang/Paletta/blob/d18c59a3f5e632d8938f4a03d013fae19a13e3d2/docs/constant-evaluations.en.md) to compare the number of instructions used to evaluate each constant in IR and VM images built from the same source. Try the [sample reports](tests/constants) with Cerune v0.12.0.
+
+```sh
+cerune project plan luve-constants --manifest Cerune.toml --route vm
+cerune project run luve-constants --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 aac1a42203f7242b1c2b655bc86fdfb689ea148167122258dd82584ed0c94f14 --file-root tests/constants < tests/constants.jsonl
+```
+
+Read `cerune://evidence/constants` with MCP `resources/read`. The sample returns `IR / VM | Matched / 一致 | count=2 steps=48`. Both reports record 39 instructions for constant ID `2` and 9 for ID `5`. The `cerune_search` tool searches this single line.
+
+| Result | Meaning |
+| --- | --- |
+| `Matched` | `count` is the number of constants with recorded counts. `steps` is their total instruction count. |
+| `Unrecorded` | Both reports have zero recorded counts. |
+| `Missing` | For example, `side=vm id=5` means the VM report lacks the entry for ID `5`. |
+| `Different` | The first differing ID and the two instruction counts. |
+| `Rejected` | Check the format of the report named by `ir` or `vm`. For `pair`, check that both images came from the same source. |
+
+To compare saved images called `program.ir.json` and `program.vm.json`, create two inspection reports with a development build of Cerune that reports `constant_evaluations`. In Bash, run the following commands.
+
+```sh
+reports=$(mktemp -d) || exit 1
+cerune inspect-image ir program.ir.json --json > "$reports/ir.json" &&
+cerune inspect-image vm program.vm.json --json > "$reports/vm.json" &&
+printf '%s\n' "$reports"
+```
+
+Replace `--file-root tests/constants` in the startup command above with `--file-root "$reports"`. Luve reads both files at startup, up to 32,768 bytes each. Restart after changing a report. Source text, paths and hashes stay local.
 
 ## Read saved results
 
@@ -214,7 +246,7 @@ Supply two lowercase SHA-256 values from trusted builds. Set `compiler` to the o
 
 ```sh
 cerune project plan luve-evidence --manifest Cerune.toml --route vm
-cerune project run luve-evidence --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 c197cc0878694bc16d6260d5376365e0c0826856e2a3c92b3d75bad0c75f83c0 --file-root target/reports -- "$compiler" "$elf"
+cerune project run luve-evidence --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 aac1a42203f7242b1c2b655bc86fdfb689ea148167122258dd82584ed0c94f14 --file-root target/reports -- "$compiler" "$elf"
 ```
 
 A mismatch gives “Record rejected” for that resource. Search covers the two summaries. Raw records and hashes stay local. To repeat a check, run Paletta or the LiseOS boot test and restart Luve with the new results.

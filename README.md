@@ -10,6 +10,7 @@ Cerune で書いたローカルの [MCP サーバー](https://modelcontextprotoc
 | `luve-check` | `cerune_search`,  `paletta_cases`, `paletta_verify` | 資料と検証計画を読み、登録したコンパイラで作例を試す |
 | `luve-evidence` | `cerune_search` | 検証記録2件の要約を読む |
 | `luve-exports` | `cerune_search` | [Native と WAT の公開関数を比較](#native-と-wat-の公開関数を比べる)し、結果の要約を読む |
+| `luve-constants` | `cerune_search` | [IR と VM で定数の評価に使った命令数を比べる](#定数の評価命令数を比べる) |
 
 ## プロジェクトを確認する
 
@@ -24,7 +25,7 @@ cerune project test --manifest Cerune.toml --tests Cerune.test.toml --allow-read
 cerune project plan luve --manifest Cerune.toml --route vm
 ```
 
-取得済みなら `git submodule update --init` を実行します。[Cerune.toml](Cerune.toml) で [Paletta](https://github.com/Cerune-Lang/Paletta) を登録し、`pkg:paletta::json` や `pkg:paletta::exports` など5つのライブラリを参照します。[Cerune.lock](Cerune.lock) で読み込むマニフェストとソースを固定します。参照先は `cerune project graph luve --manifest Cerune.toml --allow-read .` で確認できます。
+取得済みなら `git submodule update --init` を実行します。[Cerune.toml](Cerune.toml) で [Paletta](https://github.com/Cerune-Lang/Paletta) を登録し、`pkg:paletta::json` や `pkg:paletta::constant-evaluations` など6つのライブラリを参照します。[Cerune.lock](Cerune.lock) で読み込むマニフェストとソースを固定します。参照先は `cerune project graph luve --manifest Cerune.toml --allow-read .` で確認できます。
 
 [CI](.github/workflows/check.yml) は同じ版のガイド10件を読み、同梱した Paletta の作例を使って、18件の応答を HIR・MIR・SSA・VM で照合します。[応答の試験](tests/replies.ceru)は、各経路の出力バイト数、終了値、停止理由、式番号、ソース位置を確認します。全体が合格と表示されていても、1経路の記録だけが期待と異なれば作例名を返します。
 
@@ -60,7 +61,7 @@ foreach ($name in 'language','cli','architecture','project-core','observation-bu
         "--manifest", "/path/to/Luve/Cerune.toml",
         "--allow-read", "/path/to/Luve",
         "--route", "vm",
-        "--permissions-sha256", "c197cc0878694bc16d6260d5376365e0c0826856e2a3c92b3d75bad0c75f83c0",
+        "--permissions-sha256", "aac1a42203f7242b1c2b655bc86fdfb689ea148167122258dd82584ed0c94f14",
         "--file-root", "/path/to/Luve/target/desk"
       ]
     }
@@ -112,7 +113,8 @@ foreach ($name in 'language','cli','architecture','project-core','observation-bu
 | `luve` | 50 / 44 | 補助関数を含めて 2,062 関数あり、VM 命令の NodeId は最大 66,294 です。従来の上限はそれぞれ 2,048 と 65,535 です。 |
 | `luve-check` | 50 / 44 | VM 命令の出自を示す NodeId が最大 66,473 で、従来の上限 65,535 を超えます。 |
 | `luve-evidence` | 50 / 44 | 生成した補助関数などを含めて 2,080 関数あります。 |
-| `luve-exports` | 47 / 41 | 標準モジュールを除くソースが合計 72,751 バイトで、64 KiB を超えます。 |
+| `luve-exports` | 47 / 41 | 標準モジュールを除くソースが合計 72,797 バイトで、64 KiB を超えます。 |
+| `luve-constants` | 47 / 41 | 標準モジュールを除くソースが合計 69,998 バイトで、64 KiB を超えます。 |
 
 この表は Windows x86-64 での確認結果です。ライブラリとコンパイラの更新によって選ばれる形式が変わるので、保存時と同じコンパイラで再実行します。
 
@@ -125,7 +127,7 @@ for route in ir vm; do
   reply=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"ping"}' |
     "$CERUNE_DEV" run-image "$route" "$dir/$route.json" --allow-stdin \
       --manifest Cerune.toml --target luve \
-      --permissions-sha256 c197cc0878694bc16d6260d5376365e0c0826856e2a3c92b3d75bad0c75f83c0 \
+      --permissions-sha256 aac1a42203f7242b1c2b655bc86fdfb689ea148167122258dd82584ed0c94f14 \
       --file-root target/desk)
   printf '%s %s\n' "$route" "$reply"
   test "$reply" = '{"jsonrpc":"2.0","id":1,"result":{}}'
@@ -140,7 +142,7 @@ done
 
 ```sh
 cerune project plan luve-check --manifest Cerune.toml --route vm
-cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 c197cc0878694bc16d6260d5376365e0c0826856e2a3c92b3d75bad0c75f83c0 --file-root target/desk --process-config vendor/Paletta/target/process.json -- plan.json
+cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 aac1a42203f7242b1c2b655bc86fdfb689ea148167122258dd82584ed0c94f14 --file-root target/desk --process-config vendor/Paletta/target/process.json -- plan.json
 ```
 
 `paletta_cases` は `cases` に全作例、`image_cases` に保存した IR と VM 命令も照合する作例を返します。`paletta_verify` に渡すのは名前だけです。
@@ -166,7 +168,7 @@ cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm -
 set -eu
 dir=$(mktemp -d target/replies.XXXXXXXX)
 cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm \
-  --permissions-sha256 c197cc0878694bc16d6260d5376365e0c0826856e2a3c92b3d75bad0c75f83c0 \
+  --permissions-sha256 aac1a42203f7242b1c2b655bc86fdfb689ea148167122258dd82584ed0c94f14 \
   --file-root target/desk --process-config vendor/Paletta/target/process.json -- plan.json \
   < tests/requests.jsonl > "$dir/replies.jsonl"
 for route in ir vm; do
@@ -188,7 +190,7 @@ done
 
 ```sh
 cerune project plan luve-exports --manifest Cerune.toml --route vm
-cerune project run luve-exports --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 c197cc0878694bc16d6260d5376365e0c0826856e2a3c92b3d75bad0c75f83c0 --file-root tests/exports < tests/exports.jsonl
+cerune project run luve-exports --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 aac1a42203f7242b1c2b655bc86fdfb689ea148167122258dd82584ed0c94f14 --file-root tests/exports < tests/exports.jsonl
 ```
 
 MCP クライアントからは `cerune://evidence/exports` を読みます。読取りと検索で参照できる内容は同じ要約1件です。
@@ -200,6 +202,36 @@ MCP クライアントからは `cerune://evidence/exports` を読みます。�
 | `Rejected` | `wat expected-value byte=20` なら WAT 側の先頭から 20 バイト目を調べます。添字と位置は 0 始まりです。 |
 
 入力した関数名、ソース、ファイルの内容はローカルに保ちます。このアプリに許可するのは2件の読取りだけです。入力を更新したら Luve を再起動してください。既存のクライアント設定では [許可一覧](Cerune.permissions.toml)の追加を確認し、各アプリの `project plan` が表示する確認値に更新します。
+
+## 定数の評価命令数を比べる
+
+`luve-constants` は、同じソースから作った IR と VM で、定数ごとの評価命令数が一致するかを [Paletta](https://github.com/Cerune-Lang/Paletta/blob/d18c59a3f5e632d8938f4a03d013fae19a13e3d2/docs/constant-evaluations.ja.md) で調べます。まず、配布版 Cerune v0.12.0 と[同梱の報告書](tests/constants)で試します。
+
+```sh
+cerune project plan luve-constants --manifest Cerune.toml --route vm
+cerune project run luve-constants --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 aac1a42203f7242b1c2b655bc86fdfb689ea148167122258dd82584ed0c94f14 --file-root tests/constants < tests/constants.jsonl
+```
+
+MCP の `resources/read` で `cerune://evidence/constants` を読むと、`IR / VM | Matched / 一致 | count=2 steps=48` が返ります。定数 ID `2` の39命令と ID `5` の9命令が両方で一致しています。`cerune_search` の検索対象もこの1行です。
+
+| 結果 | 読み方 |
+| --- | --- |
+| `Matched` | `count` は命令数が記録された定数の件数、`steps` はその合計命令数です。 |
+| `Unrecorded` | どちらの報告書も記録が0件です。 |
+| `Missing` | `side=vm id=5` なら VM 側で ID `5` の記録が欠けています。 |
+| `Different` | 最初に差が出た ID と、IR と VM の命令数を表示します。 |
+| `Rejected` | `ir` または `vm` ならその報告書の形式を、`pair` なら両方のソースが同じかを確認します。 |
+
+手元の保存データ `program.ir.json` と `program.vm.json` を使う場合は、`constant_evaluations` に対応した開発版 Cerune で、比較用の報告書を作ります。次の例は Bash 用です。
+
+```sh
+reports=$(mktemp -d) || exit 1
+cerune inspect-image ir program.ir.json --json > "$reports/ir.json" &&
+cerune inspect-image vm program.vm.json --json > "$reports/vm.json" &&
+printf '%s\n' "$reports"
+```
+
+上の起動例で `--file-root tests/constants` を `--file-root "$reports"` に替えます。Luve は起動時に各報告書を最大 32,768 バイト読みます。報告書を更新したら再起動します。ソース、パス、ハッシュはローカルに保ちます。
 
 ## 保存した結果を読む
 
@@ -214,7 +246,7 @@ MCP クライアントからは `cerune://evidence/exports` を読みます。�
 
 ```sh
 cerune project plan luve-evidence --manifest Cerune.toml --route vm
-cerune project run luve-evidence --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 c197cc0878694bc16d6260d5376365e0c0826856e2a3c92b3d75bad0c75f83c0 --file-root target/reports -- "$compiler" "$elf"
+cerune project run luve-evidence --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 aac1a42203f7242b1c2b655bc86fdfb689ea148167122258dd82584ed0c94f14 --file-root target/reports -- "$compiler" "$elf"
 ```
 
 一致しない項目には「記録不一致」と表示します。検索対象はこの2件の要約です。元の本文とハッシュは手元に残ります。再検証は Paletta や LiseOS 側で行い、起動し直して新しい結果を読みます。

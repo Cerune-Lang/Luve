@@ -1,0 +1,26 @@
+import "../src/constants.ceru" as constants;
+import "pkg:paletta::json" as j;
+
+const SOURCE: string = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+fn report(route: string, hash: string, rows: string) -> string {
+    return j::join(array_copy(["{\"schema\":\"cerune-image-inspection-v1\",\"semantics_version\":1,\"route\":",
+        j::quote(route), ",\"sources\":{\"path\":\"PrivateProbe.ceru\",\"source_sha256\":", j::quote(hash),
+        "},\"constant_evaluations\":", rows, "}"]));
+}
+
+fn main() -> void {
+    a: = "[{\"id\":2,\"evaluation_steps\":39},{\"id\":5,\"evaluation_steps\":9}]";
+    b: = "[{\"id\":2,\"evaluation_steps\":39},{\"id\":5,\"evaluation_steps\":8}]";
+    one: = "[{\"id\":2,\"evaluation_steps\":39}]";
+    ir: = report("ir", SOURCE, a);
+    vm: = report("vm", SOURCE, a);
+    print(constants::summary(ir, vm));
+    print(constants::summary(report("ir", SOURCE, "[]"), report("vm", SOURCE, "[]")));
+    print(constants::summary(ir, report("vm", SOURCE, one)));
+    print(constants::summary(report("ir", SOURCE, one), vm));
+    print(constants::summary(ir, report("vm", SOURCE, b)));
+    print(constants::summary("{\"PrivateProbe\":]", vm));
+    print(constants::summary(ir, report("vm", SOURCE, "null")));
+    print(constants::summary(ir, report("vm", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", a)));
+}

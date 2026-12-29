@@ -13,6 +13,9 @@ file-read = ["native.json", "wat.json"]
 [run.luve-evidence]
 file-read = ["program.record.json", "liseos.entry.json"]
 
+[run.luve-constants]
+file-read = ["ir.json", "vm.json"]
+
 [run.luve-check]
 file-read = [
     "language.ja.md", "language.en.md", "cli.ja.md", "cli.en.md",
