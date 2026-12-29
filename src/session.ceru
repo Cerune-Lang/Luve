@@ -23,7 +23,7 @@ fn tool(id: string, data: string, failed: bool) -> void {
 
 fn tools(enabled: bool) -> string {
     search: = "{\"name\":\"cerune_search\",\"description\":\"Search the listed resources, up to 12 matching lines. Use uri from resources/list to search a single resource in its language. Otherwise language defaults to ja. Pass next as after with the same filters to continue. ASCII ignores case. Byte offsets are resource-relative.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"query\":{\"type\":\"string\",\"minLength\":1,\"maxLength\":128},\"language\":{\"type\":\"string\",\"enum\":[\"ja\",\"en\"]},\"uri\":{\"type\":\"string\",\"minLength\":1},\"after\":{\"type\":\"object\",\"properties\":{\"uri\":{\"type\":\"string\",\"minLength\":1},\"line\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":1048576}},\"required\":[\"uri\",\"line\"],\"additionalProperties\":false}},\"required\":[\"query\"],\"additionalProperties\":false},\"annotations\":{\"readOnlyHint\":true,\"destructiveHint\":false,\"openWorldHint\":false}}";
-    cases: = "{\"name\":\"paletta_cases\",\"description\":\"List approved cases, or pass a name to inspect saved IR and VM requirements and the per-image byte limit before running.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"pattern\":\"^[a-z][a-z0-9_-]{0,47}$\"}},\"required\":[],\"additionalProperties\":false},\"annotations\":{\"readOnlyHint\":true,\"destructiveHint\":false,\"openWorldHint\":false}}";
+    cases: = "{\"name\":\"paletta_cases\",\"description\":\"List approved cases, or pass a name to inspect saved IR and VM requirements and the per-image byte limit before running. With a name, set expectation to true for the expected stdout length in UTF-8 bytes and the expected stop code and source byte range (zero-based, end exclusive), or null for normal completion.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"pattern\":\"^[a-z][a-z0-9_-]{0,47}$\"},\"expectation\":{\"type\":\"boolean\"}},\"required\":[],\"dependentRequired\":{\"expectation\":[\"name\"]},\"additionalProperties\":false},\"annotations\":{\"readOnlyHint\":true,\"destructiveHint\":false,\"openWorldHint\":false}}";
     verify: = "{\"name\":\"paletta_verify\",\"description\":\"Compare HIR, MIR, SSA and VM for one approved case. The plan may also require saved IR and VM. Return a redacted comparison.\",\"inputSchema\":{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"pattern\":\"^[a-z][a-z0-9_-]{0,47}$\"}},\"required\":[\"name\"],\"additionalProperties\":false},\"annotations\":{\"readOnlyHint\":false,\"destructiveHint\":false,\"openWorldHint\":false}}";
     mut items: string = search;
     if enabled {
@@ -41,16 +41,31 @@ fn optional_object(obj: j::Object, key: string) -> j::Object {
     return j::object(raw);
 }
 
+// The plan loader validates the stop code and locates the expression in UTF-8 bytes.
+fn expectation_field(item: plan::Case) -> string {
+    mut stop: = "null";
+    if item.reason != "" {
+        stop = j::join(array_copy(["{\"code\":", j::quote(item.reason),
+            ",\"start\":", j::decimal(item.start), ",\"end\":", j::decimal(item.end), "}"]));
+    }
+    return j::join(array_copy([",\"expectation\":{\"stdout_bytes\":", j::decimal(byte_len(item.output)),
+        ",\"stop\":", stop, "}"]));
+}
+
 // Inspect the plan loaded at startup. Only paletta_verify can launch a comparison.
-fn describe_case(id: string, name: string, borrow cases: [plan::Case]) -> void {
+fn describe_case(id: string, name: string, expectation: bool, borrow cases: [plan::Case]) -> void {
     for (i: i64, item: plan::Case in borrow cases) {
         if item.name != name { continue; }
         mut limit: = "null";
         if item.images {
             limit = j::decimal(i64(item.image_bytes));
         }
+        mut detail: = "";
+        if expectation {
+            detail = expectation_field(item);
+        }
         tool(id, j::join(array_copy(["{\"name\":", j::quote(item.name),
-            ",\"images\":", j::boolean(item.images), ",\"image_bytes\":", limit, "}"])), false);
+            ",\"images\":", j::boolean(item.images), ",\"image_bytes\":", limit, detail, "}"])), false);
         return;
     }
     tool(id, "{\"error\":\"unknown-case\"}", true);
@@ -73,7 +88,15 @@ fn call(id: string, params: j::Object, borrow pages: [guides::Page], book: plan:
     } else if book.compiler != "" && name == "paletta_cases" && n == 0 {
         tool(id, j::join(array_copy(["{\"cases\":", plan::list(book), ",\"image_cases\":", plan::image_cases(book), "}"])), false);
         return;
-    } else if book.compiler != "" && (name == "paletta_cases" || name == "paletta_verify") && n == 1 {
+    } else if book.compiler != "" && ((name == "paletta_cases" && (n == 1 || n == 2)) || (name == "paletta_verify" && n == 1)) {
+        mut expectation: bool = false;
+        if n == 2 {
+            j::Value::Boolean { value: requested } = j::member(args, "expectation") else {
+                error(id, "-32602", "Unknown tool or invalid arguments");
+                return;
+            };
+            expectation = requested;
+        }
         j::Value::Text { text: case_name } = j::member(args, "name") else {
             error(id, "-32602", "Expected a string for name");
             return;
@@ -87,7 +110,7 @@ fn call(id: string, params: j::Object, borrow pages: [guides::Page], book: plan:
                 error(id, "-32602", "Invalid case name");
                 return;
             }
-            describe_case(id, case_name, borrow book.cases);
+            describe_case(id, case_name, expectation, borrow book.cases);
             return;
         }
         checked: = harness::verify(book, case_name, "");

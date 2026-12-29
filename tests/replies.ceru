@@ -10,6 +10,24 @@ fn contains(text: string, term: string) -> bool {
     return i >= 0;
 }
 
+// Clients discover the optional flag on paletta_cases before sending a request.
+fn case_options(result: j::Object) -> bool {
+    j::Value::Items { values: tools } = j::member(result, "tools") else { return false; };
+    for (raw: string in borrow tools) {
+        tool: = j::object(raw);
+        if j::field(tool, "name") != "paletta_cases" { continue; }
+        schema: = j::object(j::raw(tool, "inputSchema"));
+        properties: = j::object(j::raw(schema, "properties"));
+        flag: = j::object(j::raw(properties, "expectation"));
+        dependencies: = j::object(j::raw(schema, "dependentRequired"));
+        return j::field(flag, "type") == "boolean"
+            && j::raw(dependencies, "expectation") == "[\"name\"]"
+            && j::raw(schema, "required") == "[]"
+            && j::raw(schema, "additionalProperties") == "false";
+    }
+    return false;
+}
+
 // Expected rows for the pinned compiler and the three public fixtures.
 fn expected_rows(name: string) -> string {
     mut length: i64 = 24;
@@ -53,6 +71,10 @@ fn main() -> void {
         }
         if count < 15 && j::raw(obj, "id") != j::decimal(count) {
             print("wrong id");
+            return;
+        }
+        if count == 2 && !case_options(j::object(j::raw(obj, "result"))) {
+            print("case options");
             return;
         }
         if count == 6 {

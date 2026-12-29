@@ -15,11 +15,15 @@ fn main() -> void {
         if mode == "--empty-plan" {
             book = plan::Plan { compiler: "test", hash: "", cases: book.cases };
         } else if mode == "--sample-plan" {
-            numeric: = plan::Case {
-                name: "numeric", source: "print(42);", sha: "test", output: "42\n",
-                reason: "", start: 0, end: 0, images: false
+            receipt: = plan::Case {
+                name: "receipt", source: "print(\"明細\");", sha: "test", output: "明細\n",
+                reason: "", start: 0, end: 0, images: true, image_bytes: 600000
             };
-            receipt: = plan::Case { ..numeric, name: "receipt", images: true, image_bytes: 600000 };
+            // The three UTF-8 bytes of 海 put the start of 42 / 0 at byte 20.
+            numeric: = plan::Case {
+                name: "numeric", source: "print(\"海\"); print(42 / 0);", sha: "test", output: "海\n",
+                reason: "division-by-zero", start: 20, end: 26, images: false
+            };
             book = plan::Plan { compiler: "test", hash: "", cases: array_copy([receipt, numeric]) };
         }
     }
