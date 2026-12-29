@@ -1,0 +1,25 @@
+// Only fixed labels and decimal counts enter the MCP session.
+import "pkg:paletta::constant-evaluations" as counts;
+import "pkg:paletta::json" as j;
+
+pub fn summary(ir: string, vm: string) -> string {
+    match counts::compare(ir, vm) {
+        counts::Comparison::Match { count: n, steps: total } => {
+            return j::join(array_copy(["Matched / 一致 | count=", j::decimal(n), " steps=", j::decimal(total)]));
+        },
+        counts::Comparison::Unrecorded {} => { return "Unrecorded / 記録なし"; },
+        counts::Comparison::Missing { side: side, id: id } => {
+            if side == "ir" { return concat("Missing / 記録不足 | side=ir id=", j::decimal(id)); }
+            return concat("Missing / 記録不足 | side=vm id=", j::decimal(id));
+        },
+        counts::Comparison::Different { id: id, ir_steps: left, vm_steps: right } => {
+            return j::join(array_copy(["Different / 命令数の差 | id=", j::decimal(id),
+                " ir_steps=", j::decimal(left), " vm_steps=", j::decimal(right)]));
+        },
+        counts::Comparison::Rejected { side: side, reason: _, index: _ } => {
+            if side == "ir" { return "Rejected / 入力不備 | side=ir"; }
+            if side == "vm" { return "Rejected / 入力不備 | side=vm"; }
+            return "Rejected / 入力不備 | side=pair";
+        },
+    }
+}

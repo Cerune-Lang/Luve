@@ -1,0 +1,24 @@
+// Read both reports once at startup.
+import "std:fs" as fs;
+import "pkg:paletta::constant-evaluations" as counts;
+import "pkg:paletta::plan" as plan;
+import "constants.ceru" as constants;
+import "guides.ceru" as guides;
+import "session.ceru" as session;
+
+fn read_reports() -> string {
+    ir: = fs::read_text("ir.json", counts::MAX_BYTES);
+    vm: = fs::read_text("vm.json", counts::MAX_BYTES);
+    return constants::summary(ir, vm);
+}
+
+fn main() -> void {
+    page: = guides::Page {
+        uri: "cerune://evidence/constants",
+        name: "IR / VM",
+        lang: "both",
+        body: concat("IR / VM | ", read_reports()),
+    };
+    pages: [guides::Page; 1] = [page];
+    session::serve(borrow pages, plan::empty());
+}

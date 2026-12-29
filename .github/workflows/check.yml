@@ -91,7 +91,7 @@ jobs:
           foreach ($file in 'plan.json','stop.ceru','sum.ceru','array.ceru','matrix.ceru') {
             Copy-Item -LiteralPath (Join-Path 'vendor/Paletta/examples' $file) -Destination $dir
           }
-          $common = @('--manifest','Cerune.toml','--allow-read','.','--permissions-sha256','c197cc0878694bc16d6260d5376365e0c0826856e2a3c92b3d75bad0c75f83c0')
+          $common = @('--manifest','Cerune.toml','--allow-read','.','--permissions-sha256','aac1a42203f7242b1c2b655bc86fdfb689ea148167122258dd82584ed0c94f14')
           & $ce project plan luve-check --manifest Cerune.toml --route vm
           if ($LASTEXITCODE) { throw "verification grants" }
           & $ce project graph luve-check --manifest Cerune.toml --allow-read .
@@ -136,7 +136,7 @@ jobs:
         shell: pwsh
         run: |
           $ce = $env:CERUNE_BIN
-          $common = @('--manifest','Cerune.toml','--allow-read','.','--permissions-sha256','c197cc0878694bc16d6260d5376365e0c0826856e2a3c92b3d75bad0c75f83c0')
+          $common = @('--manifest','Cerune.toml','--allow-read','.','--permissions-sha256','aac1a42203f7242b1c2b655bc86fdfb689ea148167122258dd82584ed0c94f14')
           & $ce project plan luve-evidence --manifest Cerune.toml --route vm
           if ($LASTEXITCODE) { throw 'evidence grants' }
           foreach ($route in 'hir','mir','ssa','vm') {
@@ -159,7 +159,7 @@ jobs:
         shell: pwsh
         run: |
           $ce = $env:CERUNE_BIN
-          $common = @('project','run','luve-exports','--manifest','Cerune.toml','--allow-read','.','--permissions-sha256','c197cc0878694bc16d6260d5376365e0c0826856e2a3c92b3d75bad0c75f83c0')
+          $common = @('project','run','luve-exports','--manifest','Cerune.toml','--allow-read','.','--permissions-sha256','aac1a42203f7242b1c2b655bc86fdfb689ea148167122258dd82584ed0c94f14')
           $dir = (New-Item -ItemType Directory -Path ('target/reports-' + [guid]::NewGuid().ToString('N'))).FullName
           Copy-Item -LiteralPath tests/exports/native.json -Destination $dir
           $wat = Get-Content -Raw -LiteralPath tests/exports/wat.json
@@ -191,4 +191,28 @@ jobs:
               if ($hits.Count -ne 1 -or $hits[0].text -cne $text -or $rows[5].result.structuredContent.hits.Count -ne 0) { throw 'search results' }
               if ($rows[6].error.code -ne -32002 -or $rows[7].error.code -ne -32602) { throw 'unexpected access' }
             }
+          }
+      - name: Read only the IR and VM constant counts
+        shell: pwsh
+        run: |
+          $ce = $env:CERUNE_BIN
+          $common = @('project','run','luve-constants','--manifest','Cerune.toml','--allow-read','.','--permissions-sha256','aac1a42203f7242b1c2b655bc86fdfb689ea148167122258dd82584ed0c94f14')
+          $expected = $null
+          foreach ($route in 'hir','mir','ssa','vm') {
+            $lines = @(Get-Content -Encoding utf8 tests/constants.jsonl | & $ce @common --route $route --file-root tests/constants)
+            if ($LASTEXITCODE -or $lines.Count -ne 8) { throw "$route constant session" }
+            $body = $lines -join "`n"
+            if ($expected -and $body -cne $expected) { throw "$route changed the replies" }
+            $expected = $body
+            if ($body -match 'PrivateProbe|PrivateSource|0123456789abcdef|ir\.json|vm\.json|source_sha256') { throw 'raw report in reply' }
+            $rows = @($lines | ForEach-Object { $_ | ConvertFrom-Json })
+            if (($rows.id -join ',') -ne '1,2,3,4,5,6,7,8') { throw 'response order' }
+            $tools = $rows[1].result.tools
+            $resources = $rows[2].result.resources
+            if ($tools.Count -ne 1 -or $tools[0].name -ne 'cerune_search' -or $resources.Count -ne 1 -or $resources[0].uri -ne 'cerune://evidence/constants') { throw 'constant capabilities' }
+            $text = $rows[3].result.contents[0].text
+            if ($text -cne 'IR / VM | Matched / 一致 | count=2 steps=48') { throw 'constant summary' }
+            $hits = $rows[4].result.structuredContent.hits
+            if ($hits.Count -ne 1 -or $hits[0].text -cne $text -or $rows[5].result.structuredContent.hits.Count -ne 0) { throw 'constant search' }
+            if ($rows[6].error.code -ne -32002 -or $rows[7].error.code -ne -32602) { throw 'unexpected access' }
           }

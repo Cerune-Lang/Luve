@@ -1,5 +1,21 @@
 schema = 1
 
+[tests.constants]
+target = "constants-test"
+routes = ["hir", "mir", "ssa", "vm"]
+[tests.constants.expect]
+termination = "normal"
+stdout = '''
+Matched / 一致 | count=2 steps=48
+Unrecorded / 記録なし
+Missing / 記録不足 | side=vm id=5
+Missing / 記録不足 | side=ir id=5
+Different / 命令数の差 | id=5 ir_steps=9 vm_steps=8
+Rejected / 入力不備 | side=ir
+Rejected / 入力不備 | side=vm
+Rejected / 入力不備 | side=pair
+'''
+
 [tests.search]
 target = "search-test"
 routes = ["hir", "mir", "ssa", "vm"]
