@@ -16,6 +16,9 @@ file-read = ["program.record.json", "liseos.entry.json"]
 [run.luve-constants]
 file-read = ["ir.json", "vm.json"]
 
+[run.luve-output]
+file-read = ["expected.stdout", "actual.stdout"]
+
 [run.luve-check]
 file-read = [
     "language.ja.md", "language.en.md", "cli.ja.md", "cli.en.md",

@@ -1,0 +1,15 @@
+import "../src/output.ceru" as output;
+
+fn main() -> void {
+    print(output::summary("", ""));
+    print(output::summary("海", "海"));
+
+    // 海 and 水 share their first UTF-8 byte after the NUL on line 3.
+    print(output::summary("A\n\n\0海", "A\n\n\0水"));
+    print(output::summary("a\r\nb", "a\nb"));
+    print(output::summary("a\r\nb", "a\nc"));
+    print(output::summary("a\rb", "a\rc"));
+
+    print(output::summary("private\n", "private"));
+    print(output::summary("private\n", "private\n\0"));
+}

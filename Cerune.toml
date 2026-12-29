@@ -27,9 +27,17 @@ entry = "src/luve-evidence.ceru"
 kind = "application"
 entry = "src/luve-constants.ceru"
 
+[targets.luve-output]
+kind = "application"
+entry = "src/luve-output.ceru"
+
 [targets.luve-check]
 kind = "application"
 entry = "src/luve-check.ceru"
+
+[targets.output-test]
+kind = "test"
+entry = "tests/output.ceru"
 
 [targets.constants-test]
 kind = "test"

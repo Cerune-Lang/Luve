@@ -11,6 +11,7 @@ Cerune で書いたローカルの [MCP サーバー](https://modelcontextprotoc
 | `luve-evidence` | `cerune_search` | 検証記録2件の要約を読む |
 | `luve-exports` | `cerune_search` | [Native と WAT の公開関数を比較](#native-と-wat-の公開関数を比べる)し、結果の要約を読む |
 | `luve-constants` | `cerune_search` | [IR と VM で定数の評価に使った命令数を比べる](#定数の評価命令数を比べる) |
+| `luve-output` | `cerune_search` | [保存した標準出力で最初に異なる行を探す](#保存した標準出力を比べる) |
 
 ## プロジェクトを確認する
 
@@ -61,7 +62,7 @@ foreach ($name in 'language','cli','architecture','project-core','observation-bu
         "--manifest", "/path/to/Luve/Cerune.toml",
         "--allow-read", "/path/to/Luve",
         "--route", "vm",
-        "--permissions-sha256", "aac1a42203f7242b1c2b655bc86fdfb689ea148167122258dd82584ed0c94f14",
+        "--permissions-sha256", "37be54ad1b487e5a761178a22d747d1786a5a2b3c616b1f53e8f0180df11f44e",
         "--file-root", "/path/to/Luve/target/desk"
       ]
     }
@@ -127,7 +128,7 @@ for route in ir vm; do
   reply=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"ping"}' |
     "$CERUNE_DEV" run-image "$route" "$dir/$route.json" --allow-stdin \
       --manifest Cerune.toml --target luve \
-      --permissions-sha256 aac1a42203f7242b1c2b655bc86fdfb689ea148167122258dd82584ed0c94f14 \
+      --permissions-sha256 37be54ad1b487e5a761178a22d747d1786a5a2b3c616b1f53e8f0180df11f44e \
       --file-root target/desk)
   printf '%s %s\n' "$route" "$reply"
   test "$reply" = '{"jsonrpc":"2.0","id":1,"result":{}}'
@@ -142,7 +143,7 @@ done
 
 ```sh
 cerune project plan luve-check --manifest Cerune.toml --route vm
-cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 aac1a42203f7242b1c2b655bc86fdfb689ea148167122258dd82584ed0c94f14 --file-root target/desk --process-config vendor/Paletta/target/process.json -- plan.json
+cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 37be54ad1b487e5a761178a22d747d1786a5a2b3c616b1f53e8f0180df11f44e --file-root target/desk --process-config vendor/Paletta/target/process.json -- plan.json
 ```
 
 `paletta_cases` は `cases` に全作例、`image_cases` に保存した IR と VM 命令も照合する作例を返します。`paletta_verify` に渡すのは名前だけです。
@@ -168,7 +169,7 @@ cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm -
 set -eu
 dir=$(mktemp -d target/replies.XXXXXXXX)
 cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm \
-  --permissions-sha256 aac1a42203f7242b1c2b655bc86fdfb689ea148167122258dd82584ed0c94f14 \
+  --permissions-sha256 37be54ad1b487e5a761178a22d747d1786a5a2b3c616b1f53e8f0180df11f44e \
   --file-root target/desk --process-config vendor/Paletta/target/process.json -- plan.json \
   < tests/requests.jsonl > "$dir/replies.jsonl"
 for route in ir vm; do
@@ -190,7 +191,7 @@ done
 
 ```sh
 cerune project plan luve-exports --manifest Cerune.toml --route vm
-cerune project run luve-exports --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 aac1a42203f7242b1c2b655bc86fdfb689ea148167122258dd82584ed0c94f14 --file-root tests/exports < tests/exports.jsonl
+cerune project run luve-exports --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 37be54ad1b487e5a761178a22d747d1786a5a2b3c616b1f53e8f0180df11f44e --file-root tests/exports < tests/exports.jsonl
 ```
 
 MCP クライアントからは `cerune://evidence/exports` を読みます。読取りと検索で参照できる内容は同じ要約1件です。
@@ -209,7 +210,7 @@ MCP クライアントからは `cerune://evidence/exports` を読みます。�
 
 ```sh
 cerune project plan luve-constants --manifest Cerune.toml --route vm
-cerune project run luve-constants --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 aac1a42203f7242b1c2b655bc86fdfb689ea148167122258dd82584ed0c94f14 --file-root tests/constants < tests/constants.jsonl
+cerune project run luve-constants --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 37be54ad1b487e5a761178a22d747d1786a5a2b3c616b1f53e8f0180df11f44e --file-root tests/constants < tests/constants.jsonl
 ```
 
 MCP の `resources/read` で `cerune://evidence/constants` を読むと、`IR / VM | Matched / 一致 | count=2 steps=48` が返ります。定数 ID `2` の39命令と ID `5` の9命令が両方で一致しています。`cerune_search` の検索対象もこの1行です。
@@ -233,6 +234,31 @@ printf '%s\n' "$reports"
 
 上の起動例で `--file-root tests/constants` を `--file-root "$reports"` に替えます。Luve は起動時に各報告書を最大 32,768 バイト読みます。報告書を更新したら再起動します。ソース、パス、ハッシュはローカルに保ちます。
 
+## 保存した標準出力を比べる
+
+`luve-output` は起動時に、期待した出力 `expected.stdout` と実際の出力 `actual.stdout` を1回ずつ読み、[Paletta の `compare_output`](https://github.com/Cerune-Lang/Paletta/blob/328651e20015c281ab1cc82d88899a86bc471ce3/lib/evidence.ceru#L43) で照合します。各ファイルは UTF-8 で 65,536 バイトまでです。元のプログラムの再実行は不要です。
+
+[同梱の例](tests/output)を Bash で試します。`project plan` で[読取りを許可する2ファイル](Cerune.permissions.toml)を確認し、表示された `permissions-sha256` の値を入力してください。
+
+```bash
+cerune project plan luve-output --manifest Cerune.toml --route vm
+read -r -p 'permissions-sha256 = ' pin &&
+  cerune project run luve-output --manifest Cerune.toml --allow-read . --route vm \
+    --permissions-sha256 "$pin" --file-root tests/output < tests/output.jsonl
+```
+
+[tests/output.jsonl](tests/output.jsonl) の `resources/read` で `cerune://evidence/output` を読むと、次の1行が返ります。
+
+```text
+Different / 不一致 | offset=8 line=2 byte_in_line=2 expected_bytes=10 actual_bytes=10 line_endings_only=false
+```
+
+期待値は `status\n10\n`、実際の出力は `status\n11\n` で、`\n` は LF です。最初の違いは2行目の2バイト目で、先頭を0とする `offset` は8です。`line_endings_only=true` なら両方の CRLF を LF にそろえると一致します。
+
+MCP で読めるのは比較結果の1行だけです。`cerune_search` で `byte_in_line` を検索するとこの行が見つかり、本文の `status` は0件です。
+
+`--file-root` に手元の2ファイルを置いたフォルダを指定できます。実行トレースなどに本文が残る場合があるため、公開できるデータだけを使い、更新後は Luve を再起動してください。
+
 ## 保存した結果を読む
 
 空の `target/reports` に次の2件を置きます。起動時に読み、確認できた結果を定型文で返します。
@@ -246,7 +272,7 @@ printf '%s\n' "$reports"
 
 ```sh
 cerune project plan luve-evidence --manifest Cerune.toml --route vm
-cerune project run luve-evidence --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 aac1a42203f7242b1c2b655bc86fdfb689ea148167122258dd82584ed0c94f14 --file-root target/reports -- "$compiler" "$elf"
+cerune project run luve-evidence --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 37be54ad1b487e5a761178a22d747d1786a5a2b3c616b1f53e8f0180df11f44e --file-root target/reports -- "$compiler" "$elf"
 ```
 
 一致しない項目には「記録不一致」と表示します。検索対象はこの2件の要約です。元の本文とハッシュは手元に残ります。再検証は Paletta や LiseOS 側で行い、起動し直して新しい結果を読みます。
