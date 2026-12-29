@@ -147,7 +147,12 @@ cerune project plan luve-check --manifest Cerune.toml --route vm
 cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 d6504659616448053231fc0a50468dd2a7fc1a88b74d73ec06b1372017892ada --file-root target/desk --process-config vendor/Paletta/target/process.json -- plan.json
 ```
 
-At startup, `luve-check` asks the registered compiler for the SHA-256 digests of the plan and source files. After startup, `paletta_cases` reads the loaded plan without calling the compiler. The replies omit source text and expected output.
+If the plan check fails at startup, `luve-check` replies to the first valid `initialize` request with `error.code` set to `-32603` and exits immediately. `error.message` contains only the reason name.
+
+- For `invalid-plan`, check the plan format and compare the source SHA-256 with the value in the plan.
+- `compiler-digest-failed`, `plan-digest-failed` and `source-digest-failed` mean the SHA-256 digest of the compiler, plan or source file could not be obtained, respectively.
+
+After a successful startup, `paletta_cases` reads the loaded plan without calling the compiler. The replies omit source text and expected output.
 
 Pass `{}` to `paletta_cases` to get all names in `cases` and the subset that also checks saved IR and VM in `image_cases`. Pass `{"name":"sum"}` to inspect that case’s name, whether it uses images and the image size limit. To run a case, pass its name to `paletta_verify` as shown below.
 
@@ -158,7 +163,7 @@ Pass `{}` to `paletta_cases` to get all names in `cases` and the subset that als
 | `{"name":"array"}` | Print `["青空"]` and a newline, then stop at `a[1]` on all six routes |
 | `{"name":"matrix"}` | Change the second seat and check that the copy keeps the original value. The reply records the output size (24 bytes) and verdict for each of the six routes. |
 
-Check `structuredContent.passed` for the verdict and `routes` for output lengths and stop sites. The images and output text stay between Paletta and the compiler.
+Check `structuredContent.passed` for the verdict and `routes` for output lengths and stop sites. A `timeout` status in a `paletta_verify` route means a child process reached its time limit during verification. The images and output text stay between Paletta and the compiler.
 
 Only the operator chooses the executable, arguments and approved files. Review documents and plans before sharing them with any client. Requests run in order (64 KiB per line including LF). Cancellation cannot interrupt a synchronous check. The bundled configuration allows five seconds per child.
 

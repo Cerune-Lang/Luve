@@ -147,7 +147,12 @@ cerune project plan luve-check --manifest Cerune.toml --route vm
 cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm --permissions-sha256 d6504659616448053231fc0a50468dd2a7fc1a88b74d73ec06b1372017892ada --file-root target/desk --process-config vendor/Paletta/target/process.json -- plan.json
 ```
 
-`luve-check` は起動時に登録したコンパイラで計画とソースの SHA-256 を求めます。起動後の `paletta_cases` は読み込んだ計画だけを使うので、コンパイラを呼び出さずに設定を確認できます。`paletta_cases` の応答にはソース本文や期待出力を含めません。
+起動時に計画の検査に失敗すると、`luve-check` は最初の有効な `initialize` に `error.code` が `-32603` の応答を返し、その場で終了します。`error.message` に入るのは理由を示す名前だけです。
+
+- `invalid-plan` なら、計画の書式を確認し、ソースの SHA-256 を計画の登録値と照合します。
+- `compiler-digest-failed`、`plan-digest-failed`、`source-digest-failed` は、それぞれコンパイラ、計画、ソースの SHA-256 を取得できなかったことを示します。
+
+起動に成功すると、`paletta_cases` は読み込んだ計画だけを使い、コンパイラを呼び出さずに設定を返します。応答にはソース本文や期待出力を含めません。
 
 `paletta_cases` に `{}` を渡すと、`cases` に全作例名、`image_cases` に保存した IR と VM も照合する作例名が返ります。`{"name":"sum"}` のように指定すると、その作例の名前、保存の有無、保存データの上限を確認できます。実行するときは `paletta_verify` に次のように名前を渡します。
 
@@ -158,7 +163,7 @@ cerune project run luve-check --manifest Cerune.toml --allow-read . --route vm -
 | `{"name":"array"}` | 6経路で `["青空"]` と改行を出力して `a[1]` で停止 |
 | `{"name":"matrix"}` | 座席表の2列目を変更し、コピーに元の値が残ることを6経路で確認。応答には各経路の出力バイト数（24）と判定を記録 |
 
-`structuredContent.passed` で合否、`routes` で出力バイト数や停止位置を確認できます。保存データとプログラムの出力本文はコンパイラと Paletta の間で扱います。
+`structuredContent.passed` で合否、`routes` で出力バイト数や停止位置を確認できます。`paletta_verify` の経路に `status` が `timeout` と記録されるのは、検証中に子プロセスが制限時間に達したときです。保存データとプログラムの出力本文はコンパイラと Paletta の間で扱います。
 
 実行先・引数・ファイルの指定は起動側が管理します。クライアントへ渡せる資料と計画を選んでください。要求は1行64 KiB（LF を含む）までで、到着順に処理します。実行中の同期検証は取消通知で中断できず、同梱設定では子プロセスごとに5秒で打ち切ります。
 

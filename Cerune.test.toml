@@ -125,6 +125,21 @@ stdout = '''
 {"jsonrpc":"2.0","id":14,"result":{"content":[{"type":"text","text":"{\"cases\":[],\"image_cases\":[]}"}],"structuredContent":{"cases":[],"image_cases":[]},"isError":false}}
 '''
 
+[tests.digest-failure]
+target = "session-test"
+routes = ["hir", "mir", "ssa", "vm"]
+args = ["--digest-failure"]
+stdin = '''
+{"jsonrpc":"2.0","method":"notifications/initialized"}
+{"jsonrpc":"2.0","id":"startup","method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"suite","version":"1"}}}
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"paletta_cases","arguments":{}}}
+'''
+[tests.digest-failure.expect]
+termination = "normal"
+stdout = '''
+{"jsonrpc":"2.0","id":"startup","error":{"code":-32603,"message":"compiler-digest-failed"}}
+'''
+
 [tests.paletta-cases]
 target = "session-test"
 routes = ["hir", "mir", "ssa", "vm"]

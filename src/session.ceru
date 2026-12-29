@@ -129,7 +129,30 @@ enum Session {
     Ready
 }
 
+pub fn serve_check(loaded: plan::Load) -> void {
+    mut reason: string = "";
+    match loaded {
+        plan::Load::Ready { book: book } => {
+            pages: = guides::load();
+            serve(borrow pages, book);
+            return;
+        },
+        plan::Load::Invalid {} => { reason = "invalid-plan"; },
+        plan::Load::CompilerDigestFailed {} => { reason = "compiler-digest-failed"; },
+        plan::Load::PlanDigestFailed {} => { reason = "plan-digest-failed"; },
+        plan::Load::SourceDigestFailed {} => { reason = "source-digest-failed"; },
+    }
+    // Wait for a valid request ID before reporting a startup failure on stdout.
+    blank: = guides::Page { uri: "", name: "", lang: "", body: "" };
+    pages: = array_repeat::<guides::Page>(blank, 0);
+    session_loop(borrow pages, plan::empty(), reason);
+}
+
 pub fn serve(borrow pages: [guides::Page], book: plan::Plan) -> void {
+    session_loop(borrow pages, book, "");
+}
+
+fn session_loop(borrow pages: [guides::Page], book: plan::Plan, startup_error: string) -> void {
     mut phase: Session = Session::New {};
     while true {
         io::ReadLine::Line { text: line } = io::read_line(65536) else {
@@ -170,6 +193,10 @@ pub fn serve(borrow pages: [guides::Page], book: plan::Plan) -> void {
             if j::field(params, "protocolVersion") == "" || !j::object(j::raw(params, "capabilities")).valid || !j::object(j::raw(params, "clientInfo")).valid {
                 error(id, "-32602", "Invalid initialize params");
                 continue;
+            }
+            if startup_error != "" {
+                error(id, "-32603", startup_error);
+                return;
             }
             initialize(id, params);
             phase = Session::Negotiated {};

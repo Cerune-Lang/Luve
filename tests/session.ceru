@@ -4,12 +4,14 @@ import "../src/session.ceru" as session;
 import "pkg:paletta::plan" as plan;
 
 fn main() -> void {
-    page: = guides::Page { uri: "cerune://docs/test", name: "test", lang: "ja", body: "海" };
-    pages: [guides::Page; 1] = [page];
     mut book: plan::Plan = plan::empty();
     // The test plans enable the Paletta tools with a local label for the compiler.
     if env::arg_count() == 1 {
         env::Argument::Value { text: mode } = env::arg(0) else { return; };
+        if mode == "--digest-failure" {
+            session::serve_check(plan::Load::CompilerDigestFailed {});
+            return;
+        }
         if mode == "--empty-plan" {
             book = plan::Plan { compiler: "test", hash: "", cases: book.cases };
         } else if mode == "--sample-plan" {
@@ -21,5 +23,7 @@ fn main() -> void {
             book = plan::Plan { compiler: "test", hash: "", cases: array_copy([receipt, numeric]) };
         }
     }
+    page: = guides::Page { uri: "cerune://docs/test", name: "test", lang: "ja", body: "海" };
+    pages: [guides::Page; 1] = [page];
     session::serve(borrow pages, book);
 }
