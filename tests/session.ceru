@@ -7,11 +7,18 @@ fn main() -> void {
     page: = guides::Page { uri: "cerune://docs/test", name: "test", lang: "ja", body: "海" };
     pages: [guides::Page; 1] = [page];
     mut book: plan::Plan = plan::empty();
-    // Expose paletta_verify with zero cases, so every lookup ends before compiler launch.
+    // The test plans enable the Paletta tools with a local label for the compiler.
     if env::arg_count() == 1 {
         env::Argument::Value { text: mode } = env::arg(0) else { return; };
         if mode == "--empty-plan" {
             book = plan::Plan { compiler: "test", hash: "", cases: book.cases };
+        } else if mode == "--sample-plan" {
+            numeric: = plan::Case {
+                name: "numeric", source: "print(42);", sha: "test", output: "42\n",
+                reason: "", start: 0, end: 0, images: false
+            };
+            receipt: = plan::Case { ..numeric, name: "receipt", images: true, image_bytes: 600000 };
+            book = plan::Plan { compiler: "test", hash: "", cases: array_copy([receipt, numeric]) };
         }
     }
     session::serve(borrow pages, book);
